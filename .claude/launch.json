@@ -1,0 +1,47 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "design-01-novu",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "design/explorations/02-vanguard/node_modules/vite/bin/vite.js",
+        "design/explorations/01-novu",
+        "--port",
+        "5173",
+        "--strictPort",
+        "--host",
+        "127.0.0.1"
+      ],
+      "port": 5173
+    },
+    {
+      "name": "design-02-vanguard",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "design/explorations/02-vanguard/node_modules/vite/bin/vite.js",
+        "design/explorations/02-vanguard",
+        "--port",
+        "5174",
+        "--strictPort",
+        "--host",
+        "127.0.0.1"
+      ],
+      "port": 5174
+    },
+    {
+      "name": "home-prototype",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "design/explorations/02-vanguard/node_modules/vite/bin/vite.js",
+        "design/prototypes/home",
+        "--port",
+        "5175",
+        "--strictPort",
+        "--host",
+        "127.0.0.1"
+      ],
+      "port": 5175
+    }
+  ]
+}

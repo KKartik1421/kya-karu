@@ -11,6 +11,7 @@ import { SiteIntro } from '@/components/site/site-intro';
 import { VelocityMarquee } from '@/components/site/velocity-marquee';
 import { GUIDE_MEDIA } from '@/lib/mascots';
 import { SiteFooter as Footer } from '@/components/site/site-footer';
+import { BuntyExtensionCard } from '@/components/bunty-extension-card';
 
 
 export const metadata: Metadata = {
@@ -84,6 +85,11 @@ export default function SitePage() {
           guides={features.map((f) => ({ id: f.guide.id, name: f.guide.name, emoji: f.guide.emoji, highlights: f.highlights, live: isOpenable(f), phase: f.phase }))}
         />
       )}
+
+      {/* Bunty in the browser: the extension (ADR 0051, 0052) */}
+      <section id="extension" data-reveal className="reveal px-5 py-16 md:pr-12 md:pl-28">
+        <BuntyExtensionCard variant="site" />
+      </section>
 
       <WholePackage features={features} />
       <WhyNotCalendar />
@@ -251,15 +257,15 @@ function LiveFeature({ f, anchor }: { f: Feature; anchor: string }) {
                 </span>
               </h2>
               <p className="mt-6 max-w-[46ch] text-[16px] leading-[1.45] text-[#55514b]">
-                {f.guide.name} knows your timetable, your holidays and your college&apos;s minimum. Mark a class in one tap, or just tell him{' '}
-                <i className="font-dev not-italic">“aaj sir nahi aaye”</i>, and get a straight answer for every lecture. {f.tagline}
+                {f.guide.name} knows your timetable, your exams, your holidays and the target <b>you</b> picked. He plans every class for the week and the whole semester, and redoes the plan the moment you mark one. Tap the 🎤 and just say{' '}
+                <i className="font-dev not-italic">“aaj sir nahi aaye”</i>. {f.tagline}
               </p>
             </div>
             <dl data-reveal className="reveal mt-9 grid max-w-lg grid-cols-3 gap-4 border-y border-line py-5">
               {[
                 { n: 60, s: '+', l: 'Hinglish phrases he gets' },
                 { n: 48, s: '', l: 'Holidays & festivals a year' },
-                { n: 0, s: '', l: 'Sign-ups needed' },
+                { n: 1, s: '', l: 'Plan for the whole semester, live' },
               ].map((x) => (
                 <div key={x.l}>
                   <dt className="sr-only">{x.l}</dt>
@@ -450,12 +456,15 @@ function WholePackage({ features }: { features: readonly Feature[] }) {
 const PACK_TINTS = ['#e4dcf9', '#e3d6c8', '#cfd5e6', '#d4dcd0', '#e6d9cf', '#dcd3e4', '#d0d9de'];
 
 const COMPARE: [string, boolean][] = [
-  ['Knows your college’s 75% (or 60%) rule', false],
+  ['Knows your college’s 75% rule, and your own target', false],
   ['Tells you if you can bunk today, per subject', false],
+  ['Plans your bunks for the week and the whole semester', false],
   ['Indian holidays + your college’s own calendar', false],
   ['Reads your timetable photo from WhatsApp', false],
   ['“Aaj sir nahi aaye” and the class is marked', false],
   ['Predicts exams and when to book the train home', false],
+  ['Warns you before a risky trip home', false],
+  ['Pops up in your browser, even with the app closed', false],
   ['Asks if last year’s local holiday is on again', false],
   ['Plans your study hours and runs focus mode', false],
   ['Money, study, jobs, hackathons, exams, food and wellbeing in the same app', false],

@@ -21,7 +21,7 @@ export function scrollToSection(target: string | number): void {
 }
 
 /** Section stops for Space / the jump key, top to bottom. */
-const STOPS = ['#top', '#story', '#bunty', '#package', '#why', '#helper', '#squad', '#roadmap', '#ask'];
+const STOPS = ['#top', '#story', '#bunty', '#extension', '#package', '#why', '#helper', '#squad', '#roadmap', '#ask'];
 
 export function jumpNext(): void {
   const now = window.scrollY + 8;

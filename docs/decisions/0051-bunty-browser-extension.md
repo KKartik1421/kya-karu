@@ -32,3 +32,4 @@ A **Manifest V3 browser extension** in `extensions/bunty/` (Chrome and Edge), re
 - With the extension, reminders ring in any tab and with KYA KARU closed, as long as the browser is running. The list covers 7 days; opening KYA KARU refreshes it.
 - Not published: load it unpacked (`chrome://extensions` → Developer mode → Load unpacked → `extensions/bunty`). Before the store: add the real site to `content_scripts.matches`, proper icon sizes and a store privacy note.
 - Phones get the same later through Web Push, not the extension.
+- Students learn it exists from a "Bunty in your browser" card on the homepage (section `#extension`) and the Me page, plus the row in Bunty's settings.

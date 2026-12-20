@@ -75,3 +75,5 @@ Every animation, hover effect, micro-interaction or trending visual touch added 
 | 2026-12-20 | Home-trip planner | Options light up in Bunty's orange; a green / amber / red step line for "back by", "carefully", "hard" | Live |
 | 2026-12-20 | Bunty settings: browser row | Turns ink with a green "On" pill and a bobbing 🧩 when the extension is connected | Live |
 | 2026-12-20 | Bunty extension popup | Bone card with ink reminder rows; must-go ones get a Bunty-orange edge; buttons lift on hover | Built, not published |
+| 2026-12-20 | "Bunty in your browser" card (homepage + Me) | Ink-to-Bunty-orange card; three mock notifications slide in from the right one after another; glow drifts on hover; green "On in this browser" pill when the extension is loaded | Live |
+| 2026-12-20 | Reel card 10: browser reminders | Two stacked mock notifications, the second offset | Live |

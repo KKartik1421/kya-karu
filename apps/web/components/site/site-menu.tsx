@@ -14,6 +14,7 @@ export const SECTIONS = [
   { id: 'top', label: 'Sheru' },
   { id: 'story', label: 'The idea' },
   { id: 'bunty', label: 'Live now' },
+  { id: 'extension', label: 'In your browser' },
   { id: 'package', label: 'Whole package' },
   { id: 'why', label: 'Not a calendar' },
   { id: 'helper', label: 'Just a helper' },

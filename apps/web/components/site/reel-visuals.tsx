@@ -208,8 +208,28 @@ function Graph() {
   );
 }
 
+/** A browser notification from the Bunty extension (ADR 0051, 0052). */
+function Toast() {
+  return (
+    <div className="w-full max-w-[250px] space-y-2">
+      {[
+        ['7:30 AM', 'Aaj ye classes zaroori ⏰'],
+        ['8:00 PM', 'Aaj ki classes mark kar 📝'],
+      ].map(([at, title], i) => (
+        <div key={at} className={`${PANEL} flex items-center gap-2 ${i ? 'translate-x-4 opacity-80' : ''}`}>
+          <span className="grid size-8 place-items-center rounded-lg bg-[#ff6a2b]/15 text-base">🐓</span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[9px] font-bold tracking-wider text-mute uppercase">Bunty · {at}</span>
+            <span className="block truncate text-[12px] font-black">{title}</span>
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export const REEL_VISUALS: Readonly<Record<string, readonly ReactNode[]>> = {
-  bunty: [<Bars key="1" />, <GoSkip key="2" />, <PhotoScan key="3" />, <MiniCalendar key="4" />, <DayPlan key="5" />, <LeaveVerdict key="6" />, <Ticket key="7" />, <Chat key="8" />, <Graph key="9" />],
+  bunty: [<Bars key="1" />, <GoSkip key="2" />, <PhotoScan key="3" />, <MiniCalendar key="4" />, <DayPlan key="5" />, <LeaveVerdict key="6" />, <Ticket key="7" />, <Chat key="8" />, <Graph key="9" />, <Toast key="10" />],
 };
 
 /** For a highlight with no illustration yet: the icon, big, on a soft glass disc. */
@@ -223,7 +243,7 @@ export function GenericVisual({ icon }: { icon: string }) {
 
 /** Card icons per guide, in the order of their `highlights`. */
 export const GUIDE_ICONS: Readonly<Record<string, readonly string[]>> = {
-  bunty: ['🎯', '🚦', '📸', '🗓️', '🧠', '🏠', '🚆', '🎙️', '📈'],
+  bunty: ['🎯', '🚦', '📸', '🗓️', '🧠', '🏠', '🚆', '🎙️', '📈', '🧩'],
   gilli: ['💰', '🧾', '📉', '🎓'],
   gajju: ['📚', '🗓️', '⏱️', '📝'],
   cheeku: ['💼', '🏆', '📝', '🧠', '🎓', '📄'],

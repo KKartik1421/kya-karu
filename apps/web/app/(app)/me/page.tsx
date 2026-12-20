@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { BuntyExtensionCard } from '@/components/bunty-extension-card';
 import { InstallButton } from '@/components/pwa';
 
 export const metadata: Metadata = { title: 'Me' };
@@ -13,6 +14,9 @@ export default function MePage() {
       </p>
       <div style={{ '--i': 3 } as React.CSSProperties} className="pt-3">
         <InstallButton />
+      </div>
+      <div style={{ '--i': 4 } as React.CSSProperties} className="pt-3">
+        <BuntyExtensionCard />
       </div>
     </main>
   );

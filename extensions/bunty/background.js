@@ -3,23 +3,21 @@
 // at each one (chrome.alarms). Between alarms Chrome unloads it, so it uses no memory while you
 // browse. No network, no tabs read.
 
-const DEFAULT_MORNING = '07:30';
-
-/** An item's time in ms: its date at the morning time the student picked, or at its own HH:MM. */
-const timeOf = (item, morning) => {
-  const [y, mo, da] = item.date.split('-').map(Number);
-  const [h, mi] = (item.when === 'morning' ? morning : item.when).split(':').map(Number);
-  return new Date(y, mo - 1, da, h, mi).getTime();
-};
+importScripts('timing.js');
+const { timeOf, titleOf, settings } = globalThis.BuntyTiming;
 
 async function schedule() {
-  const { feed = [], pausedUntil = 0, morning = DEFAULT_MORNING } = await chrome.storage.local.get(['feed', 'pausedUntil', 'morning']);
+  const { feed = [], pausedUntil = 0 } = await chrome.storage.local.get(['feed', 'pausedUntil']);
+  const s = await settings();
   await chrome.alarms.clearAll();
   const now = Date.now();
   for (const item of feed) {
-    const when = timeOf(item, morning);
+    const when = timeOf(item, s);
     if (when > now && when > pausedUntil) chrome.alarms.create(item.id, { when });
   }
+  // Until the student picks when the plan comes, a "?" on Bunty's icon asks them to.
+  chrome.action.setBadgeText({ text: s.planAt ? '' : '?' });
+  chrome.action.setBadgeBackgroundColor({ color: '#ff6a2b' });
 }
 
 chrome.runtime.onMessage.addListener((msg, sender) => {
@@ -34,10 +32,11 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
   if (Date.now() < pausedUntil) return;
   const item = feed.find((x) => x.id === alarm.name);
   if (!item) return;
+  const s = await settings();
   chrome.notifications.create(item.id, {
     type: 'basic',
     iconUrl: 'icons/icon-192.png',
-    title: item.title,
+    title: titleOf(item, s),
     message: item.body,
     contextMessage: 'Bunty · KYA KARU',
     buttons: [{ title: 'More details →' }],

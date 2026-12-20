@@ -14,16 +14,41 @@
       </div>
     </header>
     <p id="status" class="status"></p>
-    <label class="morning">Morning reminder at
-      <select id="morning">
-        <option value="06:30">6:30 AM</option>
-        <option value="07:00">7:00 AM</option>
-        <option value="07:30">7:30 AM</option>
-        <option value="08:00">8:00 AM</option>
-        <option value="08:30">8:30 AM</option>
-        <option value="09:00">9:00 AM</option>
-      </select>
-    </label>
+    <section id="when" class="when">
+      <p class="ask">⏰ <b>Roz ka plan kab chahiye?</b> <span>When should your day's plan come?</span></p>
+      <div class="choices" role="radiogroup" aria-label="When the plan comes">
+        <button data-at="night" role="radio">🌙 Raat ko<small>kal ka plan</small></button>
+        <button data-at="morning" role="radio">☀️ Subah<small>fixed time</small></button>
+        <button data-at="before" role="radio">⏰ Class se pehle<small>first class</small></button>
+      </div>
+      <label class="morning" data-for="night">Night before at
+        <select id="night">
+          <option value="20:30">8:30 PM</option>
+          <option value="21:00">9:00 PM</option>
+          <option value="21:30">9:30 PM</option>
+          <option value="22:00">10:00 PM</option>
+          <option value="22:30">10:30 PM</option>
+        </select>
+      </label>
+      <label class="morning" data-for="morning">Morning at
+        <select id="morning">
+          <option value="06:30">6:30 AM</option>
+          <option value="07:00">7:00 AM</option>
+          <option value="07:30">7:30 AM</option>
+          <option value="08:00">8:00 AM</option>
+          <option value="08:30">8:30 AM</option>
+          <option value="09:00">9:00 AM</option>
+        </select>
+      </label>
+      <label class="morning" data-for="before">Before my first class
+        <select id="beforeMins">
+          <option value="30">30 min</option>
+          <option value="60">1 hour</option>
+          <option value="90">1.5 hours</option>
+          <option value="120">2 hours</option>
+        </select>
+      </label>
+    </section>
     <h2>Coming up</h2>
     <ul id="next"></ul>
     <div class="row">
@@ -35,6 +60,7 @@
       <button id="test" class="ghost">Show a test reminder</button>
       <button id="open" class="accent">Open KYA KARU →</button>
     </div>
+    <script src="timing.js"></script>
     <script src="popup.js"></script>
   </body>
 </html>

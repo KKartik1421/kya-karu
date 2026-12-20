@@ -25,6 +25,12 @@ export interface FeedItem {
   readonly body: string;
   /** Where "More details" goes, on the KYA KARU site. */
   readonly path: string;
+  /** The day's plan: the extension may send it the night before or before the first class instead. */
+  readonly plan?: true;
+  /** First class still to mark that day ("HH:MM"), for "before my first class". */
+  readonly first?: string;
+  /** The plan's title when it goes out the night before ("Kal…" instead of "Aaj…"). */
+  readonly nightTitle?: string;
 }
 
 const DAYS = 7;
@@ -67,6 +73,9 @@ export function buildBrowserFeed(data: AppData, model: AttendanceModel, plan: Da
         ? `${list}${skips ? (en ? ` · ${skips} you can skip` : ` · ${skips} skip kar sakta hai`) : ''}`
         : en ? `First one at ${clock(sessions[0]!.start)}. Your call today.` : `Pehli ${clock(sessions[0]!.start)} baje. Aaj teri marzi.`,
       path: '/attendance',
+      plan: true,
+      first: sessions[0]!.start,
+      nightTitle: must.length ? (en ? `Tomorrow, don’t miss: ${must.length} class${must.length === 1 ? '' : 'es'} ⏰` : `Kal ye classes zaroori ⏰`) : en ? `Tomorrow: ${sessions.length} class${sessions.length === 1 ? '' : 'es'}, nothing must-go 😎` : `Kal ${sessions.length} class${sessions.length === 1 ? '' : 'es'}, koi zaroori nahi 😎`,
     });
 
     // 2. Evening: mark today's classes (dropped by itself once they're marked: the list is rebuilt).

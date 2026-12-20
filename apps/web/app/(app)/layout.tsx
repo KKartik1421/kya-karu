@@ -4,6 +4,7 @@ import { BuntyHost } from '@/components/bunty-host';
 import { ReminderHost } from '@/components/pwa';
 import { SemesterLock } from '@/components/semester-lock';
 import { SideNav } from '@/components/side-nav';
+import { TelegramSync } from '@/components/telegram-sync';
 
 /** The app: side menu on desktop, bottom bar in phone browsers (ADR 0020), Bunty and reminders. */
 export default function AppLayout({ children }: { children: React.ReactNode }) {
@@ -20,6 +21,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <ReminderHost />
       <SemesterLock />
       <BrowserBunty />
+      <TelegramSync />
     </>
   );
 }

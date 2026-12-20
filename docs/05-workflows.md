@@ -65,6 +65,31 @@ New screen? Add it to `apps/web/lib/offline-pages.ts`; `pnpm check` fails until 
 4. Click the Bunty toolbar icon (pin it from the 🧩 menu): pick the morning time, then **Show a test reminder**. On Windows, Chrome's notifications must be allowed (Settings → System → Notifications).
 5. After changing `extensions/bunty/`, press the reload ↻ on its card in `chrome://extensions`.
 
+## Trying the login (ADR 0053)
+
+- Two checks (ADR 0055): a new email gets a code, then makes a password; a returning one types the password, then the code. While developing the code shows on the card.
+- Open the app, then **🔑 Login** in the website rail, the app menu or Me. The curtain clip plays in full once per browser; to see it again, delete the `kyakaru:curtain-seen` entry in the browser's site storage.
+- Accounts live in this browser only. The first one takes over the plan you already had; **Me → Log out** keeps every account's plan on the device.
+- New login clips: follow [design/05-login-page.md](design/05-login-page.md) § 5 (remove the watermark, cut clip A where it matches clip B, loop clip B).
+
+## Login codes by email (ADR 0055)
+
+- **While developing** nothing is needed: the code shows on the login card ("🧪 Test mode") instead of an email.
+- **Before going public**, in `apps/web/.env.local`:
+  1. `AUTH_SECRET` = a long random string (32+ characters). Keep it secret; changing it ends every code in flight.
+  2. **Sender.net (founder's choice, 15,000 a month free):** needs a domain you own. Sender → Settings → Domains → add the domain and put the DNS records it shows at your domain registrar, wait for "Authenticated". Then Settings → API access tokens → Create; put it in `SENDER_API_KEY` and an address on that domain (e.g. `login@yourdomain`) in `MAIL_FROM`.
+  2b. **Or** make a free [Brevo](https://www.brevo.com) account, verify the sender address (Senders → Add), then SMTP & API → API keys → Generate. Put it in `BREVO_API_KEY`, and the sender address in `MAIL_FROM`. (Or Resend: `RESEND_API_KEY`, needs your own domain.)
+  3. Restart the app and log in with your own email once to see the email arrive.
+
+## Bunty on Telegram (ADR 0056)
+
+- **Try it with no Telegram (test mode):** `pnpm --filter @kyakaru/bot dev` and `pnpm dev`. Bunty's section → **Bunty on Telegram** → Connect. In test mode the Start link can't open a real bot; pretend Start with `POST http://127.0.0.1:3011/dev/update` (header `x-kk-secret: kyakaru-dev-secret`, body `{"message":{"message_id":1,"chat":{"id":1},"text":"/start <code>"}}`), and read what Bunty sent at `POST /dev/outbox`.
+- **Run it here:** the Browser pane's launch entry `bot` (or `pnpm --filter @kyakaru/bot dev`). After changing `apps/bot/.env`, restart it (stop and start `bot` again): it reads the file only when it starts. The Telegram page shows "Bot online · @name", "Test mode" or "Bot band hai".
+- **Make the real bot (once, ~2 minutes):** in Telegram open **@BotFather** → `/newbot` → a name ("Bunty · KYA KARU") and a username ending in `bot`. Copy the token. Then set its description, about text, command menu and profile picture in one go: `pnpm --filter @kyakaru/bot set-profile` (edit the words in `apps/bot/scripts/set-profile.mjs`).
+- **Settings:** `apps/bot/.env`: `TELEGRAM_BOT_TOKEN` (paste it), `BOT_API_SECRET` (already filled). `apps/web/.env.local`: the same `BOT_API_SECRET` (already filled), and `BOT_URL` if the bot isn't on the same machine. Never commit either file.
+- **Reminders arrive only while the bot runs.** On this laptop that means while it's on and the bot is running; for every day, host it on a small always-on server at launch.
+- **Run:** `pnpm --filter @kyakaru/bot start`. It must stay on for reminders to go out (a small always-on server at launch). It needs no public URL.
+
 ## Yearly tasks
 
 - **Indian holiday and festival list:** before each year starts, copy next year's major holidays and festivals (all religions) from **drikpanchang.com's Indian calendar**, spot-checking against timeanddate.com only for typos and the gazetted / restricted / observance type. Add it as `packages/core/src/calendar/data/india-<year>.ts` (copy the 2027 file), register it in `data/index.ts`, and run `pnpm check` (tests check every date against its printed weekday and that there are 17 national holidays). Where the two sites disagree, use drikpanchang's date and note the difference in a comment ([ADR 0016](decisions/0016-holidays-from-indian-calendar.md)).

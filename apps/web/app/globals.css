@@ -265,3 +265,96 @@ body[data-mic='open'] main {
 @media (prefers-reduced-motion: reduce) {
   .ext-toast { animation: none; }
 }
+
+/* ---------------------------------------------------------------- login (ADR 0053, design/05-login-page.md) */
+
+/* The website's Login button: a soft indigo glow that breathes. */
+@keyframes loginGlow {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(91 61 245 / 0.45), 0 8px 22px rgb(11 11 11 / 0.25); }
+  50% { box-shadow: 0 0 0 7px rgb(91 61 245 / 0), 0 8px 22px rgb(11 11 11 / 0.25); }
+}
+.login-glow { animation: loginGlow 2.6s ease-in-out infinite; }
+
+/* Lite mode (Data Saver / slow net): the still is revealed top to bottom, like the curtain coming down. */
+@keyframes curtainWipe {
+  from { clip-path: inset(0 0 100% 0); transform: scale(1.04); }
+  to { clip-path: inset(0 0 0 0); transform: none; }
+}
+/* The form: rises in frosted, a beat after Sheru lands. */
+@keyframes loginCardIn {
+  from { opacity: 0; transform: translateY(26px) scale(0.97); filter: blur(6px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+/* Wrong email: a quick no-no shake. */
+@keyframes loginShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-9px); }
+  40% { transform: translateX(8px); }
+  60% { transform: translateX(-5px); }
+  80% { transform: translateX(3px); }
+}
+/* The login button turns into a loading bar; Sheru's paw runs along it as it fills. */
+@keyframes loginFill {
+  from { transform: scaleX(0.04); }
+  to { transform: scaleX(1); }
+}
+@keyframes loginPaw {
+  from { left: 0%; }
+  to { left: 100%; }
+}
+@keyframes pawHop {
+  0%, 100% { transform: translate(-50%, -50%) rotate(-12deg); }
+  50% { transform: translate(-50%, -78%) rotate(12deg); }
+}
+/* Sheru's little reaction badge (facepalm / watch-tap) pops next to the form. */
+@keyframes reactIn {
+  0% { opacity: 0; transform: scale(0.4) rotate(-14deg); }
+  60% { opacity: 1; transform: scale(1.08) rotate(4deg); }
+  100% { opacity: 1; transform: none; }
+}
+/* Clip A melting into clip B: a warm bloom rises and falls (--peak per shape). */
+@keyframes stageBloom {
+  0% { opacity: 0; }
+  45% { opacity: var(--peak, 0.4); }
+  100% { opacity: 0; }
+}
+/* After login: warm light floods the screen, then the welcome page takes over. */
+@keyframes boneFlash {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Welcome questions: each guide slides in, their bubble types out, chips pop. */
+@keyframes guideIn {
+  0% { opacity: 0; transform: translateX(60px) scale(0.92) rotate(6deg); }
+  70% { opacity: 1; transform: translateX(-4px) scale(1.02) rotate(-1deg); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes stepIn {
+  from { opacity: 0; transform: translateX(var(--dx, 40px)); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes stepOut {
+  to { opacity: 0; transform: translateX(-40px); }
+}
+@keyframes caret {
+  50% { opacity: 0; }
+}
+@keyframes confetti {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0); }
+  100% { opacity: 0; transform: translate(var(--x), var(--y)) rotate(var(--r)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .login-glow { animation: none; }
+}
+
+/* Bunty on Telegram showcase (website) */
+@keyframes tg-pop {
+  from { opacity: 0; transform: translateY(10px) scale(.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes tg-tap {
+  0%, 55% { filter: none; transform: none; }
+  65% { transform: scale(.95); filter: brightness(1.15); }
+  75%, 100% { transform: none; filter: none; }
+}

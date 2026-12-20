@@ -8,7 +8,8 @@
     ".": "./src/index.ts",
     "./attendance": "./src/attendance/index.ts",
     "./calendar": "./src/calendar/index.ts",
-    "./features": "./src/features.ts"
+    "./features": "./src/features.ts",
+    "./bot": "./src/bot/index.ts"
   },
   "scripts": {
     "test": "vitest run",

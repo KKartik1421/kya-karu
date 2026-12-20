@@ -20,3 +20,17 @@ button.ghost { background: transparent; box-shadow: inset 0 0 0 1px #0002; }
 @media (prefers-reduced-motion: reduce) { button { transition: none; } }
 .morning { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; font-size: 12px; font-weight: 700; }
 .morning select { padding: 5px 8px; border: 0; border-radius: 999px; background: var(--ink); color: #fff; font: 700 12px system-ui; }
+
+/* When the plan comes (founder, 2026-12-20) */
+.when { margin-top: 12px; padding: 10px; border-radius: 16px; background: rgba(0,0,0,.04); transition: box-shadow .3s, background .3s; }
+.when.asking { background: #fff3ec; box-shadow: 0 0 0 2px #ff6a2b; animation: ask 2.4s ease-in-out infinite; }
+@keyframes ask { 50% { box-shadow: 0 0 0 5px rgba(255,106,43,.25); } }
+.ask { margin: 0 0 8px; font-size: 12px; }
+.ask span { display: block; color: rgba(0,0,0,.5); font-size: 11px; }
+.choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.choices button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border: 0; border-radius: 12px; background: #fff; font: 700 11px system-ui; cursor: pointer; transition: transform .15s, background .2s, color .2s; }
+.choices button small { font-weight: 500; font-size: 10px; opacity: .6; }
+.choices button:hover { transform: translateY(-1px); }
+.choices button[aria-checked="true"] { background: #ff6a2b; color: #fff; }
+.when .morning[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .when.asking { animation: none; } .choices button:hover { transform: none; } }

@@ -8,13 +8,15 @@
  */
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { LoginLink } from '@/components/login/login-link';
+import { useAccount } from '@/lib/account';
 import { scrollToSection } from './site-motion';
 
 export const SECTIONS = [
   { id: 'top', label: 'Sheru' },
   { id: 'story', label: 'The idea' },
   { id: 'bunty', label: 'Live now' },
-  { id: 'extension', label: 'In your browser' },
+  { id: 'extension', label: 'Telegram & browser' },
   { id: 'package', label: 'Whole package' },
   { id: 'why', label: 'Not a calendar' },
   { id: 'helper', label: 'Just a helper' },
@@ -25,6 +27,7 @@ export const SECTIONS = [
 export function SiteMenu({ squad }: { squad: readonly { emoji: string; name: string }[] }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState<string>('top');
+  const account = useAccount();
 
   useEffect(() => {
     const onScroll = () => {
@@ -83,6 +86,25 @@ export function SiteMenu({ squad }: { squad: readonly { emoji: string; name: str
               );
             })}
           </ul>
+          {account ? (
+            <Link
+              href="/me"
+              aria-label="Your account"
+              className="group relative grid size-11 place-items-center rounded-full bg-white text-sm font-black text-ink uppercase shadow-[0_8px_22px_rgb(11_11_11/0.18)] transition-transform duration-300 hover:scale-110"
+            >
+              {account.email.slice(0, 1)}
+              <span className="pointer-events-none absolute left-full ml-3 -translate-x-2 rounded-full bg-ink px-3 py-1.5 text-[11px] font-bold tracking-[.12em] whitespace-nowrap text-white opacity-0 transition-all duration-300 group-hover:translate-x-0 group-hover:opacity-100">
+                {account.email}
+              </span>
+            </Link>
+          ) : (
+            <LoginLink className="login-glow group relative grid size-11 place-items-center rounded-full bg-ink text-base text-white transition-transform duration-300 hover:scale-110">
+              <span className="transition-transform duration-300 group-hover:rotate-12">🔑</span>
+              <span className="pointer-events-none absolute left-full ml-3 -translate-x-2 rounded-full bg-ink px-3 py-1.5 text-[11px] font-bold tracking-[.18em] whitespace-nowrap uppercase opacity-0 transition-all duration-300 [font-stretch:115%] group-hover:translate-x-0 group-hover:opacity-100">
+                Login
+              </span>
+            </LoginLink>
+          )}
           <Link
             href="/home"
             aria-label="Open the app"
@@ -125,6 +147,11 @@ export function SiteMenu({ squad }: { squad: readonly { emoji: string; name: str
           <Link tabIndex={open ? 0 : -1} href="/home" className="rounded-full bg-indigo px-6 py-3.5 text-sm font-black tracking-wider text-white uppercase shadow-[0_10px_30px_rgb(91_61_245/0.4)] transition-transform hover:scale-105">
             Open KYA KARU ↗
           </Link>
+          {!account && (
+            <LoginLink className="login-glow rounded-full bg-ink px-6 py-3.5 text-sm font-black tracking-wider text-white uppercase transition-transform hover:scale-105">
+              🔑 Login
+            </LoginLink>
+          )}
           <span className="flex gap-1 text-2xl" aria-label="The squad">
             {squad.map((g, i) => (
               <span key={g.name} title={g.name} style={{ animationDelay: `${i * 0.2}s` }} className="inline-block animate-bob">

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { FEATURES, SHERU, isOpenable, visibleFeatures } from '@kyakaru/core';
+import { HelloName } from '@/components/hello-name';
 
 export default function HomePage() {
   const features = visibleFeatures();
@@ -17,6 +18,7 @@ export default function HomePage() {
       </header>
 
       <section style={{ '--i': 1 } as React.CSSProperties}>
+        <HelloName />
         <h1 className="text-[clamp(64px,22vw,96px)] leading-[.84] font-black tracking-[-.03em] uppercase [font-stretch:125%]">
           Kya
           <br />

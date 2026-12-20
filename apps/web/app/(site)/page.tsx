@@ -12,6 +12,7 @@ import { VelocityMarquee } from '@/components/site/velocity-marquee';
 import { GUIDE_MEDIA } from '@/lib/mascots';
 import { SiteFooter as Footer } from '@/components/site/site-footer';
 import { BuntyExtensionCard } from '@/components/bunty-extension-card';
+import { TelegramShowcase } from '@/components/site/telegram-showcase';
 
 
 export const metadata: Metadata = {
@@ -86,9 +87,25 @@ export default function SitePage() {
         />
       )}
 
-      {/* Bunty in the browser: the extension (ADR 0051, 0052) */}
-      <section id="extension" data-reveal className="reveal px-5 py-16 md:pr-12 md:pl-28">
-        <BuntyExtensionCard variant="site" />
+      {/* Bunty outside the app: Telegram on the phone (ADR 0056), the extension in the browser (ADR 0051, 0052) */}
+      <section id="extension" className="px-5 py-16 md:pr-12 md:pl-28">
+        <div data-reveal className="reveal mb-8 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-[11px] font-medium tracking-[.35em] text-mute [font-stretch:125%]">BUNTY BAHAR BHI /</p>
+            <h2 className="mt-3 text-[clamp(30px,4vw,56px)] leading-[.9] font-black tracking-[-.025em] uppercase [font-stretch:125%]">
+              <SplitLines lines={['App band ho,', 'Bunty chalu.']} />
+            </h2>
+          </div>
+          <p className="max-w-[40ch] text-[15px] leading-[1.45] text-[#55514b]">Two ways Bunty reaches you with KYA KARU closed. Your plan comes when you choose: the night before, in the morning, or before your first class.</p>
+        </div>
+        <div className="space-y-5">
+          <div data-reveal className="reveal">
+            <TelegramShowcase />
+          </div>
+          <div data-reveal className="reveal">
+            <BuntyExtensionCard variant="site" />
+          </div>
+        </div>
       </section>
 
       <WholePackage features={features} />
@@ -257,7 +274,7 @@ function LiveFeature({ f, anchor }: { f: Feature; anchor: string }) {
                 </span>
               </h2>
               <p className="mt-6 max-w-[46ch] text-[16px] leading-[1.45] text-[#55514b]">
-                {f.guide.name} knows your timetable, your exams, your holidays and the target <b>you</b> picked. He plans every class for the week and the whole semester, and redoes the plan the moment you mark one. Tap the 🎤 and just say{' '}
+                {f.guide.name} knows your timetable, your exams, your holidays and the target <b>you</b> picked. He plans every class for the week and the whole semester, and redoes the plan the moment you mark one. He even texts you on Telegram. Tap the 🎤 and just say{' '}
                 <i className="font-dev not-italic">“aaj sir nahi aaye”</i>. {f.tagline}
               </p>
             </div>
@@ -464,6 +481,9 @@ const COMPARE: [string, boolean][] = [
   ['“Aaj sir nahi aaye” and the class is marked', false],
   ['Predicts exams and when to book the train home', false],
   ['Warns you before a risky trip home', false],
+  ['Texts your day’s plan on Telegram, at the time you pick', false],
+  ['Mark a class in 3 taps from Telegram', false],
+  ['Warns you the moment you bunk a must-go class', false],
   ['Pops up in your browser, even with the app closed', false],
   ['Asks if last year’s local holiday is on again', false],
   ['Plans your study hours and runs focus mode', false],
@@ -532,7 +552,7 @@ function WhyNotCalendar() {
 const HELPER = [
   { e: '🧮', t: 'Maths by code, not vibes', s: 'Every %, safe bunk and “out of reach” is calculated exactly from your marks. The AI never guesses a number.' },
   { e: '🤏', t: 'AI only where it helps', s: 'Reading a timetable photo and understanding “kal pehli do nahi gaya”. Everything else works with no AI at all.' },
-  { e: '🔒', t: 'Your data stays on your phone', s: 'No account needed. Your timetable and marks live on your phone, not on our servers.' },
+  { e: '🔒', t: 'Your data stays on your phone', s: 'Sign up with your email (a code + your password) to keep your own plan. Your timetable and marks still live on your phone, not on our servers.' },
   { e: '📴', t: 'Works on any phone, even offline', s: 'Install it and it opens with no internet. Hostel Wi-Fi gone? Bunks still work.' },
   { e: '🗣️', t: 'Talks like your friend', s: 'Hinglish or English, typed or spoken. “Aaj sir nahi aaye” is enough.' },
   { e: '🪙', t: 'Free to use', s: 'Typing, files and every number are free. Photo reading can even run on your own free AI key.' },

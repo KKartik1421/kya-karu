@@ -18,7 +18,8 @@ export function BuntyExtensionCard({ variant = 'app' }: { variant?: 'site' | 'ap
   const site = variant === 'site';
   return (
     <div
-      className={`group relative overflow-hidden rounded-[28px] bg-[radial-gradient(120%_90%_at_100%_0%,#ff6a2b55,transparent_60%),linear-gradient(135deg,#0b0b0b,#1d120c)] text-white ${site ? 'p-6 md:p-10' : 'p-5'}`}
+      id={site ? undefined : 'bunty-extension'}
+      className={`group relative scroll-mt-6 overflow-hidden rounded-[28px] bg-[radial-gradient(120%_90%_at_100%_0%,#ff6a2b55,transparent_60%),linear-gradient(135deg,#0b0b0b,#1d120c)] text-white ${site ? 'p-6 md:p-10' : 'p-5'}`}
     >
       {/* grain-free glow that drifts on hover */}
       <div aria-hidden className="pointer-events-none absolute -top-24 -right-24 size-72 rounded-full bg-[#ff6a2b] opacity-25 blur-3xl transition-transform duration-[1.2s] group-hover:translate-x-[-30px] group-hover:translate-y-[20px] motion-reduce:transition-none" />
@@ -31,10 +32,10 @@ export function BuntyExtensionCard({ variant = 'app' }: { variant?: 'site' | 'ap
             Bunty in your <span className="text-[#ff6a2b]">browser</span>
           </h3>
           <p className={`mt-3 max-w-[46ch] text-white/70 ${site ? 'text-[15px] leading-[1.45]' : 'text-sm'}`}>
-            Even with KYA KARU closed, Bunty pops up in the corner of your screen: today&apos;s must-go classes every morning, a nudge to mark them every evening, and “book tickets” two days before a trip. Tap it for the details on KYA KARU.
+            Even with KYA KARU closed, Bunty pops up in the corner of your screen: your must-go classes when you choose (the night before, in the morning, or before your first class), a nudge to mark them in the evening, and “book tickets” two days before a trip. Tap it for the details on KYA KARU.
           </p>
           <ul className="mt-4 flex flex-wrap gap-1.5 text-[11px] font-bold">
-            {['Just reminders, no chat', 'Almost no memory', 'Nothing leaves your device'].map((t) => (
+            {['Plan at your time', 'Just reminders, no chat', 'Almost no memory', 'Nothing leaves your device'].map((t) => (
               <li key={t} className="rounded-full bg-white/10 px-3 py-1.5">
                 {t}
               </li>

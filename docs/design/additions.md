@@ -77,3 +77,27 @@ Every animation, hover effect, micro-interaction or trending visual touch added 
 | 2026-12-20 | Bunty extension popup | Bone card with ink reminder rows; must-go ones get a Bunty-orange edge; buttons lift on hover | Built, not published |
 | 2026-12-20 | "Bunty in your browser" card (homepage + Me) | Ink-to-Bunty-orange card; three mock notifications slide in from the right one after another; glow drifts on hover; green "On in this browser" pill when the extension is loaded | Live |
 | 2026-12-20 | Reel card 10: browser reminders | Two stacked mock notifications, the second offset | Live |
+| 2026-12-20 | Login: Sheru's curtain | Black cover from the menu, Sheru rises and pulls the curtain; matched cross-fade into his idle loop under a warm stage-light bloom; vignette | Live |
+| 2026-12-20 | Login form | Frosted card rises in; the button shines while idle, becomes a bar with a hopping 🐾 while loading, turns green ✓; the card shakes on a wrong email | Live |
+| 2026-12-20 | Sheru reaction badges | Facepalm on a wrong email, watch-tap while the account is made; pop in beside the form | Live |
+| 2026-12-20 | Curtain lift | After login the form fades and blurs away, the curtain lifts into light, a bone fade carries into the app | Live |
+| 2026-12-20 | Login glow | The 🔑 Login in the rail and Me breathes a soft indigo glow | Live |
+| 2026-12-20 | Welcome: meet the squad | One guide at a time in their colour; typed hello with a blinking caret; steps slide in; squad progress row; chips fill with the guide's colour; confetti on the finish | Live |
+| 2026-12-20 | "Hi {name} 👋" | A waving hello above Home's title | Live |
+| 2026-12-20 | Login code boxes | Six boxes; each digit pops in, the active box glows indigo with a blinking caret | Live |
+| 2026-12-20 | Login step dots | Three dots stretch into bars as the steps go; each step slides in | Live |
+| 2026-12-20 | Password strength bar | Fills red → amber → green with "Chhota / Kamzor / Theek / Mast 💪" | Live |
+| 2026-12-20 | New account celebration | Confetti from the card and "Account ban gaya! 🎉" on the green button before the curtain lifts | Live |
+| 2026-12-20 | Bunty bahar bhi strip | Telegram-blue and Bunty-orange cards on ink; icons float, a glow drifts and the icon tilts on hover, a pulsing green dot when connected | Live |
+| 2026-12-20 | Telegram chat preview | Three Telegram-style bubbles (morning plan, trip, mark buttons) slide in one after another | Live |
+| 2026-12-20 | Telegram card (Me) | Blue-to-orange glow; the ✈️ tilts and grows on hover | Live |
+| 2026-12-20 | Login / Sign up switch | Two tabs with a white pill that slides between them; the form's steps slide in | Live |
+| 2026-12-20 | "Did you mean" chip | A likely email typo pops a chip ("Kya matlab …@gmail.com tha?") that fixes it in one tap | Live |
+| 2026-12-20 | Bot status chip | Green dot with a soft ping when Bunty's bot is online, amber in test mode, red when off | Live |
+| 2026-12-20 | Telegram QR | A QR code beside "Start ka wait" to open Bunty on the phone | Live |
+| 2026-12-20 | Bunty's Telegram picture | Bunty with his alarm clock, cut out and set on a glowing Bunty-orange background | Live |
+| 2026-12-20 | Telegram mark steps | Marking is one card that changes in place: class list → "Kya hua?" → "✅ Analysis update ho gaya", with ▫️ / picked emoji on each class | Live |
+| 2026-12-20 | Bunty's bunk warning | A "⚠️ Dhyan de" message that arrives a few seconds after a must-go class is bunked, as if Bunty took a moment to think | Live |
+| 2026-12-20 | Telegram showcase (homepage) | A Telegram chat mock that plays Bunty's plan → "Kya hua?" → "Analysis update ho gaya" → the warning on a loop, Telegram-blue glow; still for reduced motion | Live |
+| 2026-12-20 | Telegram reel card | Bunty's 11th card: the mark card mid-tap with a bobbing "Analysis update ho gaya" | Live |
+| 2026-12-20 | Extension plan question | Orange "?" badge on the extension icon and a glowing question in its popup until the plan time is picked | Live |

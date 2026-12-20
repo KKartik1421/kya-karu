@@ -228,8 +228,25 @@ function Toast() {
   );
 }
 
+/** Bunty on Telegram: the mark card mid-tap, and the "analysis updated" reply. */
+function TgMini() {
+  return (
+    <div className="w-[88%] space-y-2 text-[12px]">
+      <div className={`${PANEL} py-2.5`}>
+        <p className="flex items-center gap-1.5 text-[9px] font-bold tracking-wider text-[#2aabee] uppercase">✈️ Bunty · Telegram</p>
+        <p className="mt-1 font-black">📝 DBMS · 9:00 AM · Kya hua?</p>
+        <div className="mt-1.5 grid grid-cols-2 gap-1 text-[10px] font-bold">
+          <span className="rounded-lg bg-[#2aabee]/12 px-1 py-1 text-center text-[#1a8ad0]">✅ Attend ki</span>
+          <span className="rounded-lg bg-[#2aabee] px-1 py-1 text-center text-white">❌ Bunk ki</span>
+        </div>
+      </div>
+      <p className="ml-4 w-fit rounded-2xl rounded-bl-md bg-white px-3 py-2 font-black shadow animate-bob">✅ Analysis update ho gaya</p>
+    </div>
+  );
+}
+
 export const REEL_VISUALS: Readonly<Record<string, readonly ReactNode[]>> = {
-  bunty: [<Bars key="1" />, <GoSkip key="2" />, <PhotoScan key="3" />, <MiniCalendar key="4" />, <DayPlan key="5" />, <LeaveVerdict key="6" />, <Ticket key="7" />, <Chat key="8" />, <Graph key="9" />, <Toast key="10" />],
+  bunty: [<Bars key="1" />, <GoSkip key="2" />, <PhotoScan key="3" />, <MiniCalendar key="4" />, <DayPlan key="5" />, <LeaveVerdict key="6" />, <Ticket key="7" />, <Chat key="8" />, <Graph key="9" />, <TgMini key="10" />, <Toast key="11" />],
 };
 
 /** For a highlight with no illustration yet: the icon, big, on a soft glass disc. */
@@ -243,7 +260,7 @@ export function GenericVisual({ icon }: { icon: string }) {
 
 /** Card icons per guide, in the order of their `highlights`. */
 export const GUIDE_ICONS: Readonly<Record<string, readonly string[]>> = {
-  bunty: ['🎯', '🚦', '📸', '🗓️', '🧠', '🏠', '🚆', '🎙️', '📈', '🧩'],
+  bunty: ['🎯', '🚦', '📸', '🗓️', '🧠', '🏠', '🚆', '🎙️', '📈', '✈️', '🧩'],
   gilli: ['💰', '🧾', '📉', '🎓'],
   gajju: ['📚', '🗓️', '⏱️', '📝'],
   cheeku: ['💼', '🏆', '📝', '🧠', '🎓', '📄'],

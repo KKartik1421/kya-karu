@@ -5,9 +5,12 @@
  * Screens read with `useAppData()` and write with `updateData()`; nothing else
  * touches localStorage, so this can move to IndexedDB + sync later.
  */
+import type { IntroAnswers } from '@kyakaru/core';
+import { onAccountChange, scopedKey } from './account';
 import { useSyncExternalStore } from 'react';
 import type { CalendarEntry, ExamPaper, ExamSchedule, IsoDate, Period, RoughDate, SaturdayRule, TimetableSlot, TravelMode } from '@kyakaru/core/calendar';
 import { DEFAULT_PERIODS } from '@kyakaru/core/calendar';
+import type { TelegramLink } from './bot-feed';
 import type { ExcusedPolicy, Marks, TargetSetting } from '@kyakaru/core/attendance';
 
 export interface SemesterSettings {
@@ -32,6 +35,18 @@ export interface SemesterSettings {
    * (last class day, or the last exam if later), it moves to My semesters and is locked.
    */
   readonly endFinal?: true;
+}
+
+/**
+ * Who the student is, from the questions after login (ADR 0054). `answers` is keyed by guide id
+ * (`sheru`, `bunty`, `gilli` …), then question id. Belongs to the account, like the rest.
+ */
+export interface StudentProfile {
+  /** What Sheru and every guide call the student. */
+  readonly name?: string;
+  readonly answers?: Readonly<Record<string, IntroAnswers>>;
+  /** When the student finished (or skipped) the questions. */
+  readonly introDone?: string;
 }
 
 /** The student's degree, asked once and kept across semesters. */
@@ -119,8 +134,12 @@ export interface AppData {
    * above or below the college minimum. Bunty plans against it. (Stored as `ideal` since the graph.)
    */
   readonly ideal?: IdealSetting;
+  /** Name and answers from the questions after login (ADR 0054). */
+  readonly profile?: StudentProfile;
   /** How Bunty behaves (ADR 0022). Default: active, Hinglish. */
   readonly bunty?: BuntyPrefs;
+  /** Bunty on Telegram (ADR 0056): this account's bot connection and reminder times. */
+  readonly telegram?: TelegramLink;
   /** Finished semesters, oldest first (ADR 0018). */
   readonly history: readonly PastSemester[];
   /** Trips the student has planned (spec §4.6): suggestions count these classes as bunked. */
@@ -215,7 +234,9 @@ export interface PastSemester {
 
 export type IdealSetting = TargetSetting;
 
-const KEY = 'kyakaru:v1';
+/** Each account keeps its own plan (ADR 0053): `kyakaru:v1` for a guest, `kyakaru:v1:<id>` once logged in. */
+const BASE_KEY = 'kyakaru:v1';
+const dataKey = () => scopedKey(BASE_KEY);
 
 export const EMPTY_DATA: AppData = {
   version: 1,
@@ -232,10 +253,16 @@ export const EMPTY_DATA: AppData = {
 let cache: AppData | null = null;
 const listeners = new Set<() => void>();
 
+// Logging in, out or switching account swaps the whole plan.
+onAccountChange(() => {
+  cache = null;
+  listeners.forEach((l) => l());
+});
+
 function read(): AppData {
   if (cache) return cache;
   try {
-    const raw = window.localStorage.getItem(KEY);
+    const raw = window.localStorage.getItem(dataKey());
     cache = raw ? migrate({ ...EMPTY_DATA, ...(JSON.parse(raw) as Partial<AppData>), version: 1 }) : EMPTY_DATA;
   } catch {
     cache = EMPTY_DATA;
@@ -251,7 +278,7 @@ export function readData(): AppData {
 function write(data: AppData): void {
   cache = data;
   try {
-    window.localStorage.setItem(KEY, JSON.stringify(data));
+    window.localStorage.setItem(dataKey(), JSON.stringify(data));
   } catch {
     // Storage full or blocked: keep working in memory for this visit.
   }
@@ -261,7 +288,7 @@ function write(data: AppData): void {
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   const onStorage = (e: StorageEvent) => {
-    if (e.key === KEY) {
+    if (e.key === dataKey()) {
       cache = null;
       listener();
     }

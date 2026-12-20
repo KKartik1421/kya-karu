@@ -2,7 +2,7 @@
 
 The current stack at a glance. **Why** each piece was chosen lives in the linked ADRs.
 
-**Last updated:** 2026-12-19 (workspace scaffolded). *In use* now: TypeScript, pnpm, Turborepo, Next.js, React, Tailwind, Vitest (core and web), `@anthropic-ai/sdk` + Zod (timetable photo reading, ADR 0023), `read-excel-file`, `mammoth`, `pdfjs-dist` (timetable files, ADR 0025). Everything else in the table is chosen but not added until a feature needs it.
+**Last updated:** 2026-12-20 (login checks, Telegram bot). *In use* now: TypeScript, pnpm, Turborepo, Next.js, React, Tailwind, Vitest (core and web), `@anthropic-ai/sdk` + Zod (timetable photo reading, ADR 0023), `read-excel-file`, `mammoth`, `pdfjs-dist` (timetable files, ADR 0025). Everything else in the table is chosen but not added until a feature needs it.
 
 | Layer | Tech | Decided in |
 |---|---|---|
@@ -21,6 +21,9 @@ The current stack at a glance. **Why** each piece was chosen lives in the linked
 | Timetable files (no AI) | `read-excel-file` 9 (MIT, .xlsx), `mammoth` 1.13 (BSD-2, .docx → HTML), `pdfjs-dist` 6 (Apache-2.0, text + positions; renders scanned pages for the AI), own CSV parser. All loaded only when that file type is picked | [ADR 0025](decisions/0025-photo-reader-chain-own-keys-files.md) |
 | AI: background agents | Claude Managed Agents (candidate, decided per agent) | ADR 0004 |
 | Background jobs | *Not decided yet* | — |
+| Login checks | Own route `/api/auth/otp` (HMAC-signed tickets, `node:crypto`), email through Brevo or Resend over HTTPS (no SDK), password hashing with Web Crypto PBKDF2-SHA256 on the device | [ADR 0055](decisions/0055-email-code-and-password.md) |
+| Phone reminders | Telegram Bot API over `fetch` (no library), long polling; `apps/bot` runs with `tsx` 4 (MIT), Node's own `http` and `fs` | [ADR 0056](decisions/0056-bunty-on-telegram.md) |
+| QR codes | `uqr` 0.1 (MIT, no dependencies), drawn as one SVG path in `components/qr-code.tsx` | [ADR 0056](decisions/0056-bunty-on-telegram.md) addendum |
 | Browser reminders | Bunty extension, Manifest V3 (`chrome.alarms` + `chrome.notifications` + `chrome.storage`, no libraries, no build step), in `extensions/bunty/`; not published yet | [ADR 0051](decisions/0051-bunty-browser-extension.md) |
 | Testing | Vitest 5 (Playwright when the first end-to-end flow exists) | ADR 0003, ADR 0013 |
 | Hosting | Vercel + Supabase | ADR 0003 |

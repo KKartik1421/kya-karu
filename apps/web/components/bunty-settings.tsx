@@ -73,9 +73,30 @@ export function BuntySettingsSheet({ onClose }: { onClose: () => void }) {
         })}
       </div>
       <Reminders />
+      <TelegramRow />
       <BrowserRow />
       <p className="text-xs text-mute">Bunty uses the same numbers you see on screen. He never guesses them.</p>
     </Sheet>
+  );
+}
+
+/** Bunty on Telegram (ADR 0056): state, and a link to set it up. */
+function TelegramRow() {
+  const tg = useAppData().telegram;
+  return (
+    <Link href="/attendance/telegram" className={`group flex items-start gap-3 rounded-2xl p-3.5 transition-colors duration-500 ${tg?.connected ? 'bg-[#229ED9] text-white' : 'bg-white/60 hover:bg-white'}`}>
+      <span className="text-2xl transition-transform group-hover:-rotate-12">✈️</span>
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-2 font-bold">
+          Bunty on Telegram
+          {tg?.connected && <span className="rounded-full bg-white/25 px-2 py-0.5 text-[9px] font-black tracking-widest uppercase">On</span>}
+        </span>
+        <span className={`block text-xs ${tg?.connected ? 'text-white/80' : 'text-mute'}`}>
+          {tg?.connected ? 'Morning plan, trip reminder and tap-to-mark buttons on your phone. Tap to change times.' : 'Get the morning plan and tap-to-mark buttons on Telegram. Tap to connect.'}
+        </span>
+      </span>
+      <span className="pt-1 transition-transform group-hover:translate-x-0.5">→</span>
+    </Link>
   );
 }
 

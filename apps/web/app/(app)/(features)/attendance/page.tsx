@@ -1,5 +1,6 @@
 'use client';
 
+import { useBrowserBunty } from '@/components/browser-bunty';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState, useRef } from 'react';
@@ -1231,6 +1232,66 @@ function LocalAsk({ data, today }: { data: AppData; today: IsoDate }) {
 /** The end-sem trip home: when ticket booking opens for the safest travel day (spec §4.9). */
 
 /** Everything Bunty can do, visible up front (founder: "I didn't even know that was clickable"). */
+/**
+ * "Bunty bahar bhi": the two ways Bunty reaches the student outside KYA KARU, right in his own
+ * section so they're easy to find (founder, 2026-12-20): Telegram (ADR 0056) and the browser
+ * extension (ADR 0051).
+ */
+function OutsideApp({ data }: { data: AppData }) {
+  const ext = useBrowserBunty();
+  const tg = data.telegram;
+  const cards = [
+    {
+      href: '/attendance/telegram',
+      icon: '✈️',
+      title: 'Bunty on Telegram',
+      does: 'Morning plan, trip reminder, tap-to-mark in the evening',
+      status: tg?.connected ? '✓ Connected' : tg?.token ? 'Waiting for Start…' : 'Connect in 2 taps',
+      on: !!tg?.connected,
+      color: '#229ED9',
+    },
+    {
+      href: '/me#bunty-extension',
+      icon: '🧩',
+      title: 'Browser extension',
+      does: 'Pop-up reminders in Chrome & Edge, even with KYA KARU closed',
+      status: ext.connected ? '✓ On in this browser' : 'See how to add it',
+      on: ext.connected,
+      color: '#ff6a2b',
+    },
+  ];
+  return (
+    <div className="space-y-2 pt-1">
+      <p className="text-[10px] font-bold tracking-[.3em] text-mute uppercase">Bunty bahar bhi · outside the app</p>
+      <div className="grid grid-cols-2 gap-2.5">
+        {cards.map((c, i) => (
+          <Link
+            key={c.href}
+            href={c.href}
+            className="group relative overflow-hidden rounded-[20px] bg-ink p-3.5 text-white transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_14px_30px_rgb(11_11_11/0.2)]"
+            style={{ background: `radial-gradient(120% 100% at 100% 0%, ${c.color}66, transparent 65%), #0b0b0b` }}
+          >
+            {/* soft glow that drifts on hover */}
+            <span aria-hidden className="pointer-events-none absolute -right-8 -bottom-10 size-24 rounded-full opacity-30 blur-2xl transition-transform duration-700 group-hover:-translate-x-4 group-hover:-translate-y-3" style={{ background: c.color }} />
+            <span className="relative flex items-center justify-between">
+              <span className="grid size-9 place-items-center rounded-xl text-lg transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6" style={{ background: c.color, animation: `float 4s ease-in-out ${i * 0.6}s infinite` }}>
+                {c.icon}
+              </span>
+              <span className="text-white/50 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5">↗</span>
+            </span>
+            <span className="relative mt-2.5 block text-sm leading-tight font-black [overflow-wrap:anywhere]">{c.title}</span>
+            <span className="relative mt-0.5 line-clamp-3 block text-[11px] leading-snug text-white/60">{c.does}</span>
+            <span className={`relative mt-1.5 inline-flex items-center gap-1 text-[10px] font-bold ${c.on ? 'text-[#5ee0a0]' : 'text-white/85'}`}>
+              {c.on && <span className="size-1.5 animate-pulse rounded-full bg-[#5ee0a0]" />}
+              {c.status}
+            </span>
+          </Link>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function Tools({ data, model }: { data: AppData; model: AttendanceModel }) {
   const [settings, setSettings] = useState(false);
   const prefs = buntyPrefs(data);
@@ -1303,6 +1364,7 @@ function Tools({ data, model }: { data: AppData; model: AttendanceModel }) {
           </Link>
         ))}
       </div>
+      <OutsideApp data={data} />
       <button
         onClick={() => setSettings(true)}
         style={guideSurface('bunty')}

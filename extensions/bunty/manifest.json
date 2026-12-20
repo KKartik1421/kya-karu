@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Bunty · KYA KARU",
   "short_name": "Bunty",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Bunty's reminders anywhere in your browser: this morning's must-go classes, marking them in the evening, and booking tickets before a trip. Details open on KYA KARU.",
   "icons": {
     "192": "icons/icon-192.png",

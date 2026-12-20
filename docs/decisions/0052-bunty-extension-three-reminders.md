@@ -29,3 +29,7 @@ Nothing is tied to a class's start time; no exam, Tatkal or booking-day alarms i
 
 - At most two or three notifications a day. The list is up to 40 items.
 - Exams and ticket-booking days are still reminded inside the app (ADR 0033) and in the calendar file.
+
+## Addendum, 2026-12-20: the plan's time is the student's choice here too
+
+Same three choices as Bunty on Telegram (ADR 0056, addendum 3), set in the extension's popup: 🌙 night before (8:30–10:30 PM), ☀️ morning (6:30–9 AM), ⏰ before the first class (30 min–2 h). The app now sends each day's first class time (`first`) and a "Kal…" title for the night version (`nightTitle`) with the plan item; `timing.js` (shared by the worker and the popup) works out when each reminder fires. Until a choice is made, Bunty's icon shows an orange "?" badge and the popup's question glows. Extension version 0.3.0.

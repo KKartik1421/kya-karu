@@ -5,6 +5,7 @@
  */
 'use client';
 
+import { onAccountChange, scopedKey } from './account';
 import { useSyncExternalStore } from 'react';
 import type { ProviderId } from './photo/providers';
 import type { OwnKey } from './photo/schema';
@@ -24,10 +25,16 @@ export interface SavedKey {
 const listeners = new Set<() => void>();
 let cache: SavedKey | null | undefined;
 
+// Each account has its own key (ADR 0053).
+onAccountChange(() => {
+  cache = undefined;
+  listeners.forEach((l) => l());
+});
+
 function read(): SavedKey | null {
   if (cache !== undefined) return cache;
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(scopedKey(KEY));
     cache = raw ? (JSON.parse(raw) as SavedKey) : null;
   } catch {
     cache = null;
@@ -55,8 +62,8 @@ export function useSavedKey(): SavedKey | null {
 }
 
 export function saveKey(k: SavedKey | null): void {
-  if (k) localStorage.setItem(KEY, JSON.stringify(k));
-  else localStorage.removeItem(KEY);
+  if (k) localStorage.setItem(scopedKey(KEY), JSON.stringify(k));
+  else localStorage.removeItem(scopedKey(KEY));
   cache = k;
   listeners.forEach((l) => l());
 }

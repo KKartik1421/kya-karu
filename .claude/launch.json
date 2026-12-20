@@ -30,6 +30,16 @@
       "port": 3001
     },
     {
+      "name": "bot",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "apps/bot/node_modules/tsx/dist/cli.mjs",
+        "watch",
+        "apps/bot/src/main.ts"
+      ],
+      "port": 3011
+    },
+    {
       "name": "design-01-novu",
       "runtimeExecutable": "node",
       "runtimeArgs": [

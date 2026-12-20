@@ -1,0 +1,23 @@
+{
+  "name": "@kyakaru/bot",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Bunty on Telegram: morning plan, trip and mark reminders; records taps for the app (ADR 0056)",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "start": "tsx src/main.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "set-profile": "node scripts/set-profile.mjs"
+  },
+  "dependencies": {
+    "@kyakaru/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "tsx": "^4.23.16",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

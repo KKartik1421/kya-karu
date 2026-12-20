@@ -7,6 +7,7 @@
 | [design/01-landing-explorations.md](design/01-landing-explorations.md) | Two landing-page styles built and compared; visual direction |
 | [design/02-mascot.md](design/02-mascot.md) | Mascot concepts, character, reactions, asset specs, generation prompts |
 | [design/03-home-page.md](design/03-home-page.md) | Home page: sections, copy, mascot slots, placeholders |
+| [design/05-login-page.md](design/05-login-page.md) | Login page: Sheru pulls it down like a curtain; flow, button animation and Gemini prompts |
 | [design/additions.md](design/additions.md) | Log of every animation/effect added; where to ask for removals |
 | [decisions/](decisions/README.md) | Architecture Decision Records: every significant choice and why |
 | [agents/](agents/README.md) | Design, tools, prompts and evaluation of each AI agent |

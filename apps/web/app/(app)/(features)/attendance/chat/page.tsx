@@ -6,6 +6,7 @@
  * meant, with no AI and no network; marking happens at once with Undo.
  */
 import Link from 'next/link';
+import { scopedKey } from '@/lib/account';
 import { useEffect, useRef, useState } from 'react';
 import { brief } from '@/components/bunty-host';
 import { PageHeader } from '@/components/ui';
@@ -50,7 +51,7 @@ const KEEP = 80;
 
 function loadHistory(): ChatMessage[] {
   try {
-    const raw = localStorage.getItem(HISTORY_KEY);
+    const raw = localStorage.getItem(scopedKey(HISTORY_KEY));
     return raw ? (JSON.parse(raw) as ChatMessage[]) : [];
   } catch {
     return [];
@@ -59,7 +60,7 @@ function loadHistory(): ChatMessage[] {
 const saveHistory = (m: readonly ChatMessage[]) => {
   try {
     // Undo only works in this visit, so stored messages lose their Undo button.
-    localStorage.setItem(HISTORY_KEY, JSON.stringify(m.slice(-KEEP).map((x) => (x.undoable ? { ...x, undoable: false } : x))));
+    localStorage.setItem(scopedKey(HISTORY_KEY), JSON.stringify(m.slice(-KEEP).map((x) => (x.undoable ? { ...x, undoable: false } : x))));
   } catch {
     /* full storage: history is a nice-to-have */
   }

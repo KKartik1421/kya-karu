@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { SHERU, isOpenable, visibleFeatures } from '@kyakaru/core';
+import { AccountRow } from '@/components/account-card';
 import { InstallButton } from '@/components/pwa';
 
 /**
@@ -23,7 +24,7 @@ export function SideNav() {
   const isOn = (href: string) => (pathname === href || pathname.startsWith(`${href}/`));
 
   return (
-    <aside className="fixed inset-y-0 left-0 z-40 hidden w-72 flex-col border-r border-line bg-bone-2/70 px-5 py-7 backdrop-blur-xl lg:flex">
+    <aside className="fixed inset-y-0 left-0 z-40 hidden w-72 flex-col overflow-y-auto overscroll-contain border-r border-line bg-bone-2/70 px-5 py-7 backdrop-blur-xl [scrollbar-width:thin] lg:flex">
       <Link href="/home" className="group px-3 text-2xl font-black tracking-tight [font-stretch:125%]">
         KYA KARU<span className="inline-block text-indigo transition-transform duration-500 group-hover:rotate-12">?</span>
       </Link>
@@ -86,7 +87,8 @@ export function SideNav() {
         })}
       </ul>
 
-      <div className="mt-auto pb-2">
+      <div className="mt-auto space-y-1 pb-2">
+        <AccountRow />
         <InstallButton variant="menu" />
       </div>
       <Link

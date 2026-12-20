@@ -80,7 +80,9 @@ Each guide: one **image prompt**, then one **video prompt** (a 6-second seamless
 
 ---
 
-## 3. Login page: Sheru at the hostel gate
+## 3. Login page: Sheru at the hostel gate (replaced)
+
+> **Replaced on 2026-12-20** by the founder's curtain design: Sheru pulls the login page down like a curtain. The prompts are in [05-login-page.md](05-login-page.md). The gate idea below is kept only for reference.
 
 The sign-in screen (coming with accounts, so each student keeps their own plan). Sheru is the hostel gate guard who lets you in: everyone knows the gate register. Unlike the squad's plain studio, this one has a scene, so it feels like arriving somewhere.
 

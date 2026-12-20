@@ -54,6 +54,7 @@ Every college sets a minimum attendance a student needs to be allowed to sit exa
 ## 4. Features
 
 ### 4.1 Onboarding
+- **Login** *(ADR 0053, [ADR 0055](../decisions/0055-email-code-and-password.md))*: two checks, a 6-digit code sent to the email and a password, behind two buttons: **Sign up** (email → code → create a password → confetti → Sheru's questions) and **Login** (email + password → code → in). The email is checked before a code goes out (real mail server, no throwaway inboxes, "did you mean gmail.com?"). Forgot password goes through the code.
 - **Degree and semester** *(ADR 0041)*: degree, branch (optional), the semester you're in and the total in the degree. Asked once and kept across semesters.
 - **Subjects** *(ADR 0041)*: each with an optional teacher and its own target (beats the overall target). Timetable step 3 opens **By subject**: tick the weekdays each subject runs, then tap a time.
 - **Calendar step** *(ADR 0041)*: "Your dates" first (Upload your calendar / Do it myself), then a Month or Year calendar, then that month's or this week's holidays. Add date offers my day off, local holiday, exams and semester break (length chips); college holidays and extra working days come from tapping a day.
@@ -272,6 +273,11 @@ Agent design: [`docs/agents/bunty.md`](../agents/bunty.md) and [`docs/agents/tim
 **Built (2026-12-19, [ADR 0031](../decisions/0031-calendar-file-before-live-link.md)): a calendar file first.** The private link needs the student's data on our server, which waits for sign-in (ADR 0017). So `/attendance/calendar` makes a `.ics` file on the phone: classes from today (room, ⭐ test days), holidays and breaks, exam periods and Bunty's likely end-sem dates, leave trips, booking-open and Tatkal reminders, each switchable, plus an optional reminder before each class. Steps for Google, iPhone and Outlook. When anything changes after the file was added, Today's "Google Calendar" tile says "changed, add again". The live link reuses the same builder once sign-in exists.
 
 **Later: two-way connection.** Reading the student's own Google Calendar (e.g. to import events or avoid clashes) needs Google's sensitive-scope verification (it can take weeks; until then only 100 users can connect). Planned once the app has real users and a privacy policy, with its own ADR.
+
+### 4.11 Bunty on Telegram
+*Added 2026-12-20 ([ADR 0056](../decisions/0056-bunty-on-telegram.md)).*
+
+Bunty on the phone without opening the app, through a Telegram bot that **only reminds and records**: the day's plan every morning at the student's time (🔴 must go · 🟠 go · 🟡 your call · 🟢 can skip, urgent notes, safe bunks), "book your tickets" a chosen number of days before each trip, and evening buttons to mark each class (✅ Gaya · ❌ Bunk · 🚫 No class · ✚ Leave, or the whole day ✅ / 🏖️ Chhutti). Typed marks are noted too; /mark catches up the last 3 days. Taps reach the plan the next time KYA KARU opens; taps for a coming day wait until that day. Connected from Bunty's section ("Bunty bahar bhi"), Me or Bunty's settings.
 
 ## 5. Data model (draft)
 

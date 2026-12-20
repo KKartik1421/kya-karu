@@ -6,6 +6,23 @@
 
 ---
 
+> **Update 2026-12-19 ([ADR 0036](../decisions/0036-sheru-is-a-lion.md)): Sheru is a lion.** The founder generated him in Gemini: an original lion with amber tinted glasses, a cream varsity jacket with charcoal leather sleeves and a paw patch, white tee, khaki cargo pants and cream-and-tan high-tops, on a warm cream studio background. The dog concept and prompts below are kept for history. New prompts for Sheru's 360° clip and every squad member: [04-character-prompts.md](04-character-prompts.md).
+>
+> ### Media pipeline
+> Files live in `apps/web/public/mascots/` and each guide's files are registered in `apps/web/lib/mascots.ts`. ffmpeg (any build) does the clean-up:
+> ```
+> # scroll clip for desktop: blend out the corner mark, no audio, every frame a keyframe
+> ffmpeg -i in.mp4 -an -vf "delogo=x=568:y=1128:w=60:h=60" -c:v libx264 -preset slow -crf 25 -g 1 -pix_fmt yuv420p -movflags +faststart sheru-orbit.mp4
+> # seamless loop for phones and squad cards: forward then backward ("boomerang")
+> ffmpeg -i in.mp4 -an -filter_complex "[0]delogo=x=568:y=1128:w=60:h=60,scale=540:-2,split[a][b];[b]reverse[r];[a][r]concat=n=2:v=1[v]" -map "[v]" -c:v libx264 -preset slow -crf 28 -pix_fmt yuv420p -movflags +faststart bunty-loop.mp4
+> # poster (first frame)
+> ffmpeg -i in.mp4 -vf "delogo=x=568:y=1128:w=60:h=60,scale=720:-2" -frames:v 1 -c:v libwebp -quality 80 sheru-poster.webp
+> ```
+> The `delogo` box is for Gemini's 720×1280 portrait clips (sparkle at bottom-right); check the corner of each new clip first. The invisible SynthID mark stays.
+> On the page, clips sit on a wrapper with `mix-blend-mode: multiply` and a slight `brightness` lift, so Gemini's cream backdrop melts into our bone background.
+>
+> **Generated so far:** Sheru (still, wave clip, 360° orbit clip), Bunty (still, idle loop).
+
 ## 1. Requirements
 
 - **Instantly lovable** to Indian college students, and an animal they recognise from campus life.
@@ -147,12 +164,12 @@ Sheru is the **primary** mascot. Each feature has its **own guide**, drawn in ex
 
 | Guide | Animal | Feature | Prop | Sample line |
 |---|---|---|---|---|
-| **Sheru** | Indie dog | Primary, "Kya Karu?" assistant | ID lanyard | "Bol, kya scene hai? Main sahi dost bhejta hoon." |
+| **Sheru** | Lion (was Indie dog, ADR 0036) | Primary, "Kya Karu?" assistant | ID lanyard | "Bol, kya scene hai? Main sahi dost bhejta hoon." |
 | **Bunty** | Rooster | Attendance & classes | Alarm clock | "OS 74% pe hai. Uth ja, aaj jaana padega. ⏰" |
 | **Gilli** | Palm squirrel | Money | Coin pouch | "Is mahine ₹1,240 bache hain. Zomato thoda kam kar." |
 | **Mausi** | Campus cat | Food | Tiffin box | "Mess mein dal-chawal hai? Saath mein ek ande ka order kar le." |
-| **Gajju** | Elephant | Study resources | Notebooks | "DBMS ke 5 saal ke PYQs mil gaye. Normalisation har baar aata hai." |
-| **Cheeku** | Black kite | Opportunities | Binoculars | "Ek paid internship mili, deadline Friday. Apply kar?" |
+| **Gajju** | Elephant | Help me study: resources, study hours, focus mode (ADR 0037) | Notebooks | "DBMS ke 5 saal ke PYQs mil gaye. Normalisation har baar aata hai." |
+| **Cheeku** | Black kite | Future & opportunities: internships, jobs, hackathons, competitions, exams, skills | Binoculars | "Ek paid internship mili, deadline Friday. Apply kar?" |
 | **Kachhu** | Turtle | Wellbeing | Cushion | "Thoda ruk. Saans le. Sab ho jayega." |
 
 **Generating a guide:** reuse the §7.1 master prompt and swap the animal description and the prop, e.g. for Bunty: *"…an original mascot: a young adult Indian rooster with glossy rust-red and golden feathers, a bright red comb and an iridescent dark-green tail, standing upright like a college student… holding a small vintage twin-bell alarm clock…"* Keep everything else (outfit, backdrop, lighting, grain) identical so the squad looks like one family.

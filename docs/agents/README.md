@@ -21,11 +21,12 @@ Each agent has a **mascot guide** that is its face and voice ([ADR 0010](../deci
 
 | Agent | Mascot | Doc | Status |
 |---|---|---|---|
-| Attendance (Phase 1: chat assistant + timetable/holiday/exam photo extraction) | Bunty 🐓 | — | **Next to build** |
+| Attendance (Phase 1: active reactions now; chat assistant + holiday/exam photo extraction next) | Bunty 🐓 | [bunty.md](bunty.md) | **Active (rule-based)** |
+| Timetable photo reader (part of Bunty) | Bunty 🐓 | [timetable-photo-reader.md](timetable-photo-reader.md) | **Built (reader chain + own keys + files, ADR 0025); no live AI call yet** |
 | Orchestrator ("Kya Karu?") | Sheru 🐕 | — | Planned (Phase 2) |
 | Finance | Gilli 🐿️ | — | Planned (Phase 2) |
-| Resource | Gajju 🐘 | — | Planned (Phase 3) |
-| Opportunity + career planner | Cheeku 🦅 | — | Planned (Phase 3) |
+| Help me study (resources, study plan, focus; ADR 0037) | Gajju 🐘 | — | Planned (Phase 3) |
+| Future & opportunities: internships, jobs, hackathons, competitions, competitive exams, skills, higher studies | Cheeku 🦅 | — | Planned (Phase 3) |
 | Nutrition | Mausi 🐈 | — | Planned (Phase 4) |
 | Wellbeing | Kachhu 🐢 | — | Planned (Phase 4) |
 

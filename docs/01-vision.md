@@ -58,8 +58,10 @@ The pillars from the original idea, with additions (marked ➕) proposed during 
 - ➕ Room-cooking recipes with only a kettle / induction.
 - ➕ Sleep, water and activity nudges.
 
-### 4.4 Resources
+### 4.4 Help me study (was "Resources", ADR 0037)
 - AI agent that finds notes, previous-year papers, videos and courses per subject and syllabus.
+- Planned study hours that work back from exam dates.
+- Focus mode: a study timer, no distractions, streaks.
 - ➕ Campus-shared resource library (students and seniors upload; community-rated).
 
 ### 4.5 Future & opportunities
@@ -91,7 +93,7 @@ The pillars from the original idea, with additions (marked ➕) proposed during 
 | Finance agent | Categorises spends, forecasts budget, handles splits. |
 | Nutrition agent | Suggests meals and fixes around mess menus and budget. |
 | Resource agent | Searches and ranks study material for a subject / topic. |
-| Opportunity agent | Finds and matches internships, jobs, hackathons, scholarships. |
+| Future & opportunity agent (Cheeku) | Finds and matches internships, jobs, hackathons, competitions and scholarships; plans competitive-exam prep (GATE, CAT, GRE, UPSC), the skills to learn next and higher studies. |
 | Career planner agent | Builds and adapts skill roadmaps and resume. |
 | Wellbeing agent | Check-ins and safe escalation to human help. |
 
@@ -113,7 +115,7 @@ Each agent's design, tools, prompts and evaluation will be documented in [`docs/
 |---|---|
 | **Phase 1** ✅ decided | **Attendance & classes only**: timetable (table + photo), marking, exact maths, go/skip suggestions, leave planner, graphs, attendance assistant, exam & trip-home predictor. [Spec](phases/phase-1-attendance.md) · [ADR 0005](decisions/0005-phase-1-scope-attendance.md) |
 | Phase 2 | Expenses + budget, "Kya Karu?" orchestrator across domains, daily brief. |
-| Phase 3 | Opportunity agent, resource agent. |
+| Phase 3 | Future & opportunity agent (Cheeku), study agent (Gajju, "Help me study"). |
 | Phase 4 | Diet, bill splitting, hostel-life tools, career roadmaps, wellbeing. |
 | **Version 2** (social) | Shared class timetables, crowdsourced seniors' exam schedules per college/course, seniors network, campus resource library, community features. |
 

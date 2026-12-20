@@ -1,6 +1,6 @@
 # 0009 — Mascot: Sheru, the Indie campus dog; brand accent electric indigo
 
-**Status:** Accepted
+**Status:** Accepted (look superseded by [ADR 0036](0036-sheru-is-a-lion.md): Sheru is now a lion)
 **Date:** 2026-12-19
 **Deciders:** Project founder
 

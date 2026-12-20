@@ -1,6 +1,6 @@
 # 0002 — Platform: web app (PWA) first
 
-**Status:** Accepted
+**Status:** Accepted; its mobile-first design bullet is superseded by [ADR 0020](0020-web-first-mobile-app-paused.md) (web-centric design)
 **Date:** 2026-12-19
 **Deciders:** Project founder
 

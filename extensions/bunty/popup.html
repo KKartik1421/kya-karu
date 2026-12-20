@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Bunty</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header>
+      <img src="icons/icon-192.png" alt="" width="36" height="36" />
+      <div>
+        <p class="eyebrow">KYA KARU · reminders</p>
+        <h1>Bunty</h1>
+      </div>
+    </header>
+    <p id="status" class="status"></p>
+    <label class="morning">Morning reminder at
+      <select id="morning">
+        <option value="06:30">6:30 AM</option>
+        <option value="07:00">7:00 AM</option>
+        <option value="07:30">7:30 AM</option>
+        <option value="08:00">8:00 AM</option>
+        <option value="08:30">8:30 AM</option>
+        <option value="09:00">9:00 AM</option>
+      </select>
+    </label>
+    <h2>Coming up</h2>
+    <ul id="next"></ul>
+    <div class="row">
+      <button id="pause1">Quiet 1 hour</button>
+      <button id="pauseDay">Quiet today</button>
+      <button id="resume" hidden>Wake Bunty</button>
+    </div>
+    <div class="row">
+      <button id="test" class="ghost">Show a test reminder</button>
+      <button id="open" class="accent">Open KYA KARU →</button>
+    </div>
+    <script src="popup.js"></script>
+  </body>
+</html>

@@ -8,7 +8,9 @@ KYA KARU is built so any new feature plugs in without rewriting existing ones ([
 - [ ] Pick its **guide mascot** (an animal from campus life, same style rules as the squad) and add it to [02-mascot.md §8b](design/02-mascot.md) and [ADR 0010](decisions/0010-mascot-squad.md)'s cast via a new ADR.
 
 ## 2. Register it
-- [ ] Add one entry to the feature registry (`packages/core/src/features.ts`): `id`, `name`, `guide`, `icon`, `route`, `phase`, `status` (start as `coming-soon` or `off`).
+- [ ] Add one entry to the feature registry (`packages/core/src/features.ts`): `id`, `name`, `tagline`, `pitch` (a short verb phrase after the guide's name, e.g. "plans your study hours and runs focus mode": the website hero lists every guide this way), `highlights` (3–9 plain-language bullets: they show on the website homepage, ADR 0035), `guide`, `route`, `phase`, `status` (start as `coming-soon` or `off`). The website, menus and roadmap pick it up automatically.
+- [ ] When the guide's pictures and clips exist: register them in `apps/web/lib/mascots.ts`; when the feature goes live, give each highlight a small card illustration in `apps/web/components/site/reel-visuals.tsx` (same order as `highlights`), plus card icons in `GUIDE_ICONS` and the guide's colour in `GUIDE_COLORS` (`lib/mascots.ts`). The guide picker on the homepage lists every guide automatically.
+- [ ] Add the guide's page words to `apps/web/lib/guide-profiles.ts` (who they are, a normal day, what they can and can't see; ADR 0039). Their page at `/guides/<id>` is built from it.
 - [ ] That entry alone makes it appear in the Squad hub, on the home page squad cards and roadmap, and in the orchestrator's list of specialists, once its status allows.
 
 ## 3. Build the module (same shape every time)
@@ -22,7 +24,7 @@ KYA KARU is built so any new feature plugs in without rewriting existing ones ([
 Rules:
 - [ ] Doesn't import from another feature's folders. Shared things go in `core` (types) or the design system.
 - [ ] Every number the user sees is computed in its `core` folder, never by the AI.
-- [ ] Works offline where it makes sense; says clearly when it needs a connection.
+- [ ] Works offline where it makes sense; says clearly when it needs a connection. New screens go in `apps/web/lib/offline-pages.ts` (a test fails until they do); the feature's home route is added from the registry automatically (ADR 0032).
 - [ ] Uses existing tokens and components; adds its guide, never a new visual style.
 
 ## 4. Connect the agent

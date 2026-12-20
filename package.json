@@ -1,0 +1,20 @@
+{
+  "name": "kya-karu",
+  "private": true,
+  "description": "KYA KARU: AI companion app for students living away from home",
+  "packageManager": "pnpm@10.34.10",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "test": "turbo run test",
+    "typecheck": "turbo run typecheck",
+    "check": "turbo run typecheck test"
+  },
+  "devDependencies": {
+    "turbo": "^2.11.17",
+    "typescript": "~6.0.3"
+  }
+}

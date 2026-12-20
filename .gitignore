@@ -5,3 +5,8 @@ dist/
 !.env.example
 .DS_Store
 .vite/
+.next/
+.turbo/
+coverage/
+*.tsbuildinfo
+next-env.d.ts

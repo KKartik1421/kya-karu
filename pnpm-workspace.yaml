@@ -1,0 +1,5 @@
+# Only the real app and packages are workspace members.
+# design/ holds standalone prototypes with their own installs.
+packages:
+  - apps/*
+  - packages/*

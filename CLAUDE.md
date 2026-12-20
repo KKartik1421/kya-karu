@@ -2,6 +2,10 @@
 
 KYA KARU is an AI-first companion app for students living away from home (hostelers): attendance, money, food, study resources, career/opportunities and hostel life, powered by specialised AI agents. Start with [docs/01-vision.md](docs/01-vision.md).
 
+## Primary design rule: attraction first
+
+KYA KARU is for students, and **attraction is the deciding factor**. Whenever an animation, hover effect, micro-interaction, transition or trending visual style would make the app look cooler, **add it without asking**; the founder will say "remove it" if they don't like it. Log every addition in `docs/design/additions.md`. Keep it smooth on low-end phones, respect `prefers-reduced-motion`, never hide the numbers, and stay within the ADR 0008 visual language. See ADR 0012.
+
 ## Documentation is a requirement, not an extra
 
 The founder wants **everything** documented as it is built. When you work in this repo:

@@ -4,6 +4,321 @@ A dated, newest-first journal of what was built, decided and learned. Short entr
 
 ---
 
+## 2026-12-20: Dates & target vs Holidays & exams
+
+- **Why:** the founder's morning review: the end date is a guess at setup and should be confirmed later, then archived for good; targets were also changeable on the graph; exams needed types; breaks and home trips needed a clear home.
+- **Decided ([ADR 0050](decisions/0050-dates-target-and-holidays-split.md)):** Dates & target has two buttons. **📅 Dates**: semester dates with a "This is the final date" switch, every exam, semester breaks (up to 2). **🎯 Target**: college minimum, overall target, per-subject target and minimum, emergency bunks; **Save** makes Bunty recalculate and say so. Holidays & trips is renamed **Holidays & exams**. The graph only shows the target.
+- **Built:** exam list with types (Mid-sem 1, Mid-sem 2, End-sem, Lab exams, Other; rough, start–end or each paper); breaks card; per-subject target picker; final-date confirm and **auto-archive** (`SemesterLock`, `semesterOverDay`; archived semesters show 🔒 Final and can't be edited); Holidays & exams **type tabs** (All, Exams, Breaks, Home trips, Days off, Local holidays) with a line saying what each does; **home-trip planner** (after each mid-sem, after end-sems, any dates: leave on…, back by… is fine, till… carefully, after that hard); Bunty's **"I don't think you should do that"** pop-up when a risky trip is saved, with "Know more →" to Leave analysis. Trip maths shared in `lib/trip-impact.ts`. Timetable → Exams lists every exam.
+- **Checked (375 and 900 wide):** per-subject 80% for DBMS saved, Bunty said "52 safe bunks left"; Mid-sem 1, Mid-sem 2 and Lab exams added and named; a 2-week break added; the planner offered after Mid-sem 1 / Mid-sem 2 / end-sems; a 29 Dec – 15 Jan trip got the warning (49 classes, 4 subjects below the line); a confirmed past end date archived Sem 4 as 🔒 Final and opened setup for the next one. No sideways scroll on 9 screens. 379 tests and the build pass. Fixed along the way: "Mid-sem 0" labels, "~1 papers", a squashed Save button, the Target tab title overflowing on phones, a second mid-sem saying "no schedules".
+- **Bunty in the whole browser ([ADR 0051](decisions/0051-bunty-browser-extension.md)):** a reminder-only extension in `extensions/bunty/` (not published). The app builds a 7-day list (morning line, must-go classes 15 minutes before, evening "mark today", exams, trips, booking) and hands it over only when the extension says hello; the extension sets one alarm per reminder and shows a system notification with "More details →". No background page, runs only on the KYA KARU site, no network. Checked: the app sent 7 reminders on hello (e.g. "DBMS 09:00 baje: jaana padega ⏰" at 08:45 on Monday, "Mid-sem 1 kal se 📝" the evening before). Loading it in a real Chrome is for the founder to try (developer mode).
+- **Bunty extension trimmed ([ADR 0052](decisions/0052-bunty-extension-three-reminders.md)):** after the founder's review it rings three things only: the morning's must-go classes with times (morning time picked in the extension popup), the evening "mark today's classes", and "book your tickets" two days before a trip. No per-class, exam or booking-day alarms in the extension.
+- **Packed into a branch:** at the founder's request, everything since the first commit went into the branch `phase-1`, to be merged into `main` with the login page, all at once ([todo.md](todo.md)).
+- **Next:** see [todo.md](todo.md): the login page, then the merge, each when the founder says "do now".
+
+## 2026-12-20: One job per section
+
+- **Why:** the founder found duplicates: trips could be added in two places, exam dates in three, tickets lived apart from the trip, "all semesters" was in two places. Rule: every section does one job, named for it, with a line saying what it does.
+- **Decided ([ADR 0049](decisions/0049-one-job-per-section.md)):** Dates & target is the only place for semester dates, targets and **exam dates** (rough: month + week + length + **how many papers**; start–end; or each paper, checked against Bunty's guess). Holidays & trips is the only place for holidays, breaks and trips; exams show there as "no classes" days. Leave analysis only analyses trips. Exams & trip home is retired; its date-sheet upload stays as **Seniors' date sheets**, reached from Leave analysis.
+- **Built:** exam card in Dates & target (also in setup); **📝 Exams tab in Timetable**; Holidays & trips lists exams and "Going home after mid-sems / end-sems?" (from your own exam dates first, Bunty's guess otherwise), and a trip added there is tied to its exams and moves with them. Leave analysis: trips from the calendar only, **better dates** (same trip moved up to 2 weeks, then the smallest cut that helps, with "Move my trip"), ticket plan per trip, "When can I leave after exams?", link to seniors' sheets. Booking (Today card, reminders, chat, calendar file) now follows saved trips (`lib/trips.ts`). Today's tiles renamed with a "what it does" line and a live status. My semesters holds the report and every-semester graphs; the graph keeps 30 days / Semester.
+- **Checked (760 and 375 wide):** rough end-sem "2nd week of March, 2 weeks, 5 papers" saved as 8–21 Mar and showed in Timetable → Exams and in Holidays; "Going home after end-sems" suggested 22 Mar and saved tied to the exam; changing the last paper to 25 Mar moved the trip to 26 Mar – 2 Apr (same length) and Bunty said "Yours is 7 days later. Your dates win." A 12-day January trip got "9 din baad · 24 classes" instead of 36, and Move worked. `/attendance/graph?range=all` opens My semesters. No sideways scroll on 9 screens. Test data restored afterwards.
+- **Fixed while checking:** the go-home day came from Bunty's guess even when the student's own exam dates said later; Better dates offered only drastic cuts ("11 din chhota"); a trip added from the go-home row had no name or exam link.
+- **Tests:** 262 core + 114 web pass; production build passes. Four tests rewritten for trip-based booking, one added for paper counts and date sheets.
+
+## 2026-12-20: Leave analysis and all your dates
+
+- **Checked first:** the exam predictor already used seniors', own past and official schedules plus calendar exam ranges. Fixed: a **rough** exam range from setup counted as official and hid the rest; it's now one more clue (test added).
+- **Built (ADR 0048):** calendar "My day off" → **Trip / day off** with quick picks (Going home, Trip, Hiking, Wedding, Fest, Sick). Leave planner → **Leave analysis**: your trips, Bunty's verdict, every subject before/after, and a new **"Tickets booked? Going anyway?"** plan (exam clash, smallest fix, no bunks before leaving, what each subject needs after, approved leave). Bunty's workspace lists trips coming up with **Learn more →**. The exam bar became a dated step timeline with a Today marker. **Dates & target** opens with **Your dates**: semester, exams (yours or Bunty's guess), predicted go-home day, trips, breaks, local holidays, each opening the calendar editor by deep link.
+- **Checked (half-screen 760 and phone 375):** + Trip / day off opened the form, saved "🏠 Going home" 21–24 Dec and came back to Dates & target; Analyse showed "Ja sakta hai, par sambhal ke", 13 classes, 83%→74%, plus the warning that Bunty's mid-sem guess (22–29 Dec) falls in the trip, "3 din pehle wapas aa" and "OS ki 40 mein se 30 jaana"; workspace said "Is hafte: tu bahar hai · 🏠 1 din". No sideways scroll. Test trip removed afterwards.
+- **Fixed while checking:** the trip emoji showed twice; on phones the analysis sat below the what-if form; the workspace said "koi class nahi, aaram kar" during a trip; "in 1 days".
+
+## 2026-12-20: You vs Bunty bars
+
+- **Built (ADR 0047):** the bar chart is now **You vs Bunty** with a Week / Month switch: your bar beside Bunty's for each period. Past: his call saved when you marked; ahead: his semester plan (dashed). Bunty's plan is shared between Today and the graph (`lib/bunty-plan.ts`).
+- **Checked:** week view (past weeks yours, coming weeks Bunty's plan), month view (Nov you, Dec both, Jan–Feb plan).
+- **Note:** the sample data has almost no saved Bunty calls, so past weeks show only your bar until classes are marked in the app.
+
+## 2026-12-20: Graphs show you and Bunty's plan
+
+- **Built (ADR 0046):** Week by week lost its 75% and target lines; Bunty's plan bars are orange. Attendance over time opens with You + Bunty's plan (the other two are extras). Every subject shows your bar and one orange "Bunty" tick.
+- **Checked:** fresh load shows two lines on; Week by week has only bars; Every subject ticks are orange.
+
+## 2026-12-20: Four switchable lines on the attendance graph
+
+- **Built (ADR 0045):** Attendance over time now has four lines, each with an on/off chip: You, Bunty's plan (to the target, in his orange), At this pace, Every class. The college-minimum and flat target lines are gone. The choice is remembered; at least one line stays on. End labels never overlap.
+- **Checked:** all four on (93% / 83% / 69% ends); hiding At this pace and Every class leaves only You + Bunty's plan, and the choice is saved.
+
+## 2026-12-20: Pick a week in Bunty's workspace
+
+- **Built (ADR 0044):** Month shows Week 1, 2… chips; Semester shows month chips, then week chips; the picked week lists Bunty's call for every class, day by day.
+- **Checked (phone size):** Semester → Feb '27 → Week 3 (15–20 Feb) listed six days; Month → Week 2 (28–31 Dec) listed four. No page overflow.
+
+## 2026-12-20: Bunty's workspace, semester plan, reports
+
+- **Built (ADR 0043):** Bunty's plan on Today is now a button that opens into **Bunty's workspace**: overall %, went/held, bunked, bunks left, and **Week / Month / Semester** plans (weeks shown as go/bunk bars), per-subject numbers, links to the graph and leave planner. Bunty's cards blend ink into his orange (`guideSurface`, from each guide's colour). Attendance sheet: **Sem** view (a column per week), **Save** as a spreadsheet (CSV), sideways scrolling with scrollbar and drag. Graph: **Year removed**; **All sems** has a report: pick any semester for its numbers, subjects and sheet. Extra form: optional type (Workshop, Seminar…), buttons fit on phones. Custom target has a **Save** button.
+- **Core:** `recommendDays` spreads bunks evenly over the classes ahead (`spread`, default on) and plans to the last class day; new test.
+- **Learned:** planning a whole semester greedily used every bunk in the first week ("21 Dec: bunk 11"). Spreading fixes it.
+- **Checked in the browser** (760px half-screen and 375px phone): workspace closed and open, sheet Sem view scrolls (881px inside 408px) with no page overflow, report for Semester 4 and 3, custom target stays 69 until Save then 80, a Workshop for CN saved with its badge. Data restored afterwards.
+- **Fixed:** a date header peeking out behind the sticky subject column; report stats too narrow for "75%"; "Optional" sitting over the required subject chips.
+
+## 2026-12-20: Bunty's week plan, attendance sheet
+
+- **Built (ADR 0042):** "Bunty ka plan · is hafte" on Today: the next 7 days with 🟢/🟡/🔴 on every class, a skip on one day counting against the next, plus every subject's %, bunks left and classes to attend till semester end. Each unmarked class shows Bunty's suggestion; once marked it shows what he said and what you did. One-off **extra classes** (subject, time, 1–3 hours). **Rough** exam and break dates (month + week + length). On the graph: an **ideal pace** line, dashed "Bunty's plan" bars for weeks to come, and a fuller Bunty note. The semester table is replaced by an **attendance sheet** (subjects × days, week or month, day and week totals, % till now).
+- **Core:** `recommendDays` with tests.
+- **Checked in the browser:** the plan card and subject numbers; an extra DBMS class on a Sunday got "can skip", and marking it Went showed "woh bunk baad ke liye bacha"; the sheet in week and month views (month: Week 1 78% 11/14 …); rough exams saved as 15–28 Feb with "~ 3rd week of Feb · about 2 weeks". Sample data restored afterwards.
+- **Fixed:** the ideal-pace end label sat on top of the target label.
+- **Also:** login-page prompts (Sheru at the hostel gate) added to the character prompts doc.
+
+---
+
+## 2026-12-20: Setup review
+
+- **Checked against the founder's list:** already there were the first/last day (exact or rough), college minimum, own target, Saturdays, emergency bunks, calendar upload, exams, local holidays, Indian holiday switches and per-class Went / Bunked / No class / Leave.
+- **Built (ADR 0041):** degree, branch, semester number and total semesters (asked once, kept across semesters); a teacher and an own target per subject (Bunty understands teacher names); a **By subject** timetable where you tick the days each subject runs and tap its time; a calendar with **Your dates** on top (Upload / Do it myself), a **Month or Year** view and the month's (or this week's) holidays underneath; Add date limited to **My day off, Local holiday, Exams, Semester break** (with 1–8 week chips); and Today buttons for **"Aaj class hui thi?"**, **Holiday** and **Workshop / duty**, each with **Wapas badlo**.
+- **Checked in the browser:** ticking Friday for DBMS dropped it into the first free period and unticking removed it; a 2-week break and a day off saved to the right places; on a Sunday, Monday's timetable put 4 classes on the day and Change back removed them; on a Friday, Workshop marked 3 classes excused and Holiday cleared the day. The sample data was restored afterwards.
+- **Fixed:** the timetable's "Photo or file" button covered the title on mid-size screens; the holiday list's heading was cut off.
+
+---
+
+## 2026-12-20: Quick mic, setup first
+
+- **Built:** tapping Ask Bunty no longer opens the chat page. A small panel pops up and Bunty listens straight away (ADR 0040). Say "mark my operating systems class present" and the class is marked on the spot: Today jumps to that day, scrolls to the class, outlines it in indigo with a "🐓 Bunty marked" badge, and the reply shows Undo. A type box covers browsers that can't listen, and "Full chat" is one tap away.
+- **Built:** a brand-new student who opens Bunty lands on setup (semester, subjects, timetable, holidays). Setup's Back goes Home until something is set up.
+- **Fixed:** "mark OS present on Friday", said on a Sunday, was read as next Friday (Christmas). "Present", "absent" and "bunked" now mean the day just gone; plans ("Friday ko sirf OS jaunga") still mean the coming one. New tests cover both, plus "mark my operating systems class present" by full name and in Devanagari.
+- **Fixed:** on phones the panel covered the class it had just marked; the page now gets room at the bottom while the panel is open, so the class scrolls clear.
+- **Changed:** the speech and AI-helper code moved to `lib/bunty-voice.ts`, shared by the chat and the quick mic. The chat also lights up the classes it marks now.
+- **Data:** cleared the sample data in the founder's browser (sample semester, chat history, AI counters and an old backup), as asked. The app now opens on setup.
+- **Not tested:** real speaking; the Browser pane blocks microphones. Checked by typing in the panel on desktop and phone: marked, lit up, undid.
+
+## 2026-12-20: Hover flicker fix, guide name as a key
+
+- **Fixed:** cards that lift on hover flickered when the cursor sat near their bottom edge (from the founder's screen recording): the card lifted out from under the cursor, lost the hover, dropped back and lifted again. The idle float made it worse. Now every lifting card reads the hover on a still outer frame and only the card inside moves (whole package, "Just a helper", "Everything … does", and the guide pages' cards and previous / next links); the float pauses while hovered. Checked: cursor 8 px above a card's bottom edge holds a steady 12 px lift for 2 s.
+- **Changed:** the guide name in "Everything … does" is now a tilted key in the guide's colour with an ink shadow that presses down, a shine that sweeps across, and a bobbing "tap · switch guide ↓" tag (calmer once opened), so it reads as clickable even when scrolling fast. On phones the name gets its own line with room for the tag.
+- **Rule for later:** never put a hover that moves an element on that same element; read the hover on a parent that stays still (`group` on the frame, `group-hover:` on the card).
+
+## 2026-12-20: Guide pages
+
+- **Decided:** ADR 0039.
+- **Built:** every card in "Meet the squad" opens that guide's own page at `/guides/<id>`. Bunty's page covers who he is (an agent that reads your real attendance and acts), how he's built (our tested code, ~60 everyday phrases, a ready-made AI for the rest), what he can do (with the card pictures), a normal day with him, what he can and can't see, and things to say to him. Sheru, Gilli, Gajju, Cheeku, Mausi and Kachhu have pages that describe the plan. Previous / next links walk the squad.
+- **Also:** the footer is shared by the homepage and the guide pages; Space-to-jump is off on pages without homepage sections; guide pages are saved for offline use (the offline test now expands `/guides/[guide]`).
+- **Checked:** desktop and phone (Bunty and Cheeku), all seven pages built ahead of time, no sideways scroll; tests pass.
+
+## 2026-12-20: Website review, round 2
+
+- **Decided:** ADR 0038.
+- **Fixed / changed:**
+  - "Everything … does" no longer holds the page for 3 screens: it's one screen with a row you swipe, drag or flip with ← → arrows, a running counter, and "See all N" to open every card as a grid ("Show as row" brings you back to the heading).
+  - "The whole package" cards: the scroll-in effect and the hover were fighting over the same movement, which made hover lag. Now three layers: scroll-in, a slow idle float (staggered per card), and a smooth hover lift with a soft shadow.
+  - Cheeku is now "Future & opportunities": internships, jobs, hackathons, competitions, scholarships, competitive exams, skills and higher studies (registry, hero line, comparison table, docs).
+  - Hero on half-width laptop screens: Sheru stands just right of the text (measured, not guessed), his bubble stays on screen, and the bottom bar no longer wraps. Checked at 760, 900, 1100 and 1440 px.
+  - Phones: the first card kept its margin after snapping.
+- **Checked:** desktop and phone; 357 tests and the build pass.
+- **Next:** a page per guide from "Meet the squad", starting with Bunty (what he is, how he's built, what he does, what he can and can't access).
+
+## 2026-12-20: Guide picker on the "Everything … does" cards
+
+- **Built:** the guide's name in "Everything Bunty does for you" is now an underlined dropdown in that guide's own colour. Pick Gilli, Gajju, Cheeku, Mausi or Kachhu and their cards slide in; guides not live yet show a "Coming in Phase N" tag and a placeholder picture on each card, so their real card pictures drop in later (`REEL_VISUALS` / `GUIDE_ICONS` in `components/site/reel-visuals.tsx`). One reel for the whole squad, built from the registry.
+- **Added:** each guide's own colour (`GUIDE_COLORS` in `lib/mascots.ts`), kept clear of indigo and the attendance red/amber/green.
+- **Also in:** Sheru now moves only with the scroll on every screen (phones get a lighter 2.1 MB clip, `sheru-orbit-sm.mp4`) instead of looping on phones; Sheru keeps clear of the hero text on half-width laptop screens (not yet checked in the browser).
+- **Checked:** desktop and phone (picker opens, Cheeku's cards swap in, no sideways scroll); 357 tests and the build pass.
+
+## 2026-12-20: Website fixes from the founder's review
+
+- **Decided:** ADR 0037: Gajju's feature becomes "Help me study" (resources, planned study hours, focus mode); no new guide. The registry gets a `pitch` line per guide.
+- **Built:**
+  - hero: "Not just an attendance app →" with every guide in five lines on desktop, and a chip row of the squad on phones, both from the registry;
+  - a new "Not just attendance. The whole package." section: one card per guide (live or phase, what they do, their highlights);
+  - "Not your average calendar app.": a new title, three reasons to use it (it answers instead of reminding, made for Indian colleges, one squad for everything) and two more comparison rows;
+  - every card in "Everything Bunty does" now has a small illustration (subject bars, Go/Skip chips, photo scan, holiday calendar, day plan, leave verdict, train ticket, chat, graph) from `components/site/reel-visuals.tsx`; future guides plug into the same file.
+- **Fixed:**
+  - squad cards: the clip now replaces the picture on hover instead of playing behind a zoomed picture;
+  - magnetic buttons: only the nearest one moves, by at most 9 px, so two buttons never collide;
+  - the cursor is now an arrow pointer that turns indigo over anything clickable and trails a label pill (the round cursor is saved for a future About page);
+  - smoother effects: the effects loop measures buttons only when the mouse or page moves, and the reel counter no longer re-renders every frame;
+  - Windows drew 🇮🇳 as "IN" (now 🛺); Sheru's speech bubble covered the phone chips.
+
+## 2026-12-19: Website polish pass, the real Sheru orbit and Bunty
+
+- **New media from the founder (Gemini):** Sheru's 360° orbit clip (front, side, back, and round again), Bunty's idle loop with the alarm clock, and a Bunty still. Cleaned with the media pipeline in `docs/design/02-mascot.md`: corner sparkle blended out, audio dropped, the orbit re-encoded all-keyframe for scroll scrubbing, phone and Bunty loops made "boomerang" (forward then backward) so they loop without a jump.
+- **Built:**
+  - an intro curtain: an ink screen with a 00→100 counter that follows the page and Sheru's video loading (1.1 s to 2.6 s), funny status lines and an indigo wipe; once per browser tab, skipped with reduced motion. A tiny script in the root layout decides before paint, so nothing flashes.
+  - a custom cursor (dot plus a trailing indigo ring that grows over links and shows labels like "Drag" on the squad and "Bunty" on his cards), magnetic buttons, 3D tilt on the phone mock-up, count-up numbers, and an indigo scroll-progress line. Mouse only; touch is unchanged.
+  - a question strip that speeds up, tilts and reverses with your scrolling.
+  - Bunty's section rebuilt around the real Bunty: his clip blended into the page, the app floating in front, notification chips bobbing, a giant outlined "BUNTY" behind, count-up stats.
+  - a pinned sideways reel of everything Bunty does (desktop: vertical scroll slides the cards across with a big running counter; phones: a swipe row).
+  - word-by-word heading reveals, a squad-faces row in "Meet the squad", and squad cards with real pictures that play their clip on hover. Each guide's media lives in one map, `apps/web/lib/mascots.ts`.
+- **Learned:** Gemini's studio backdrop is warmer and darker than our bone. A light `brightness` lift plus `mix-blend-mode: multiply` makes the backdrop vanish into the page without any cut-out.
+- **Fixed while checking:** reel cards sliding under the menu rail (faded edge); the phone mock-up hid Bunty on phones (scaled down there); the inline intro script triggered a React warning (moved to Next's `beforeInteractive` script).
+- **Next:** generate the other five squad members from `docs/design/04-character-prompts.md`; then sign-in and sync.
+
+## 2026-12-19: The website homepage, and Sheru becomes a lion
+
+- **Decided:** ADR 0035 (website at `/` in its own `(site)` route group, app moved to `/home`; menu at the middle of the left edge; everything built from the registry) and ADR 0036 (Sheru is a lion: the founder generated the character and two clips in Gemini).
+- **Built:** the homepage in the design 1 style. Hero with the fitted wordmark and Sheru; pinned story ("Not an AI lab. Just a senior." / "Meet the squad."); question marquee; Bunty's live section with every highlight and a phone mock-up; "Not just a calendar app" table; "Just a helper. Seriously."; squad cards you can drag (Sheru's real picture, emoji for the rest); roadmap by phase; indigo "Ask Sheru." with Sheru waving; footer with an outlined wordmark. Left-middle menu rail with section dots and a full-screen overlay. Lenis smooth scrolling, reveal on scroll, Space to jump. Features gained a `highlights` list in the registry.
+- **Sheru on scroll:** the portrait clip (walk up, wink and wave, turn and walk) is scrubbed by the scroll on desktop, re-encoded with every frame a keyframe so it plays backwards just as smoothly; he slides left for panel 01 and right for panel 02. Phones get a 0.7 MB loop; reduced motion gets the still. Gemini's corner sparkle was blended out; audio dropped.
+- **Fixed while checking:** the pinned Sheru scene showed through the sections below (they now have a solid background); the squad ring caused a hydration mismatch (rounded positions); a menu click could leave the page stuck mid-scroll (forced scroll); on phones the speech bubble ran off the screen and the menu button covered the question chip.
+- **Checks:** core 250 / web 107 tests, typecheck and production build OK (`/` and `/home` static). Checked at 1440×900 and 375×812.
+- **Next:** the founder generates the 360° Sheru clip and the six squad characters from [design/04-character-prompts.md](design/04-character-prompts.md); then the rest of the website pages and testing on the web (ADR 0019).
+
+---
+
+## 2026-12-19: Share to KYA KARU on Android (feature 8 of 8, Phase 1 features done)
+
+- **Decided:** ADR 0034. Web Share Target in the manifest; the service worker keeps the shared file and opens a "Ye kya hai?" screen, because the same share menu brings timetables, date sheets and college calendars.
+- **Built:** `share_target` (photos, PDF, Excel, Word, CSV, text); `POST /share-target` caught by the worker (route-handler fallback if the worker isn't running); `/share` with preview, Bunty's guess first, and semester / file checks; `lib/shared-file.ts` hands the file to the timetable, exams or calendar reader (`?shared=1`), which reads it exactly like a picked file. Android tip on the upload screen. The share screen highlights no bottom tab.
+- **Fixed while building:** the worker's share code first used the address before reading it, and a `'\n'` inside the worker template would have become a real line break; a new test now checks the served worker script is valid JavaScript.
+- **Checked on a production build:** a CSV shared the way Android does it reached `/share` ("CSE 3rd sem time table.csv · CSV · 1 KB", Bunty's guess: Class timetable); tapping it opened Check it with 20 classes and 4 subjects, read on the phone with no AI, and the shared copy was deleted. A text share showed exam and calendar waiting for a semester. Not tried: a real Android phone's share menu (needs the app online and installed).
+- **Phase 1:** all 8 remaining features are built. **Next:** the full website homepage in the design 1 style (ADR 0019 build order).
+
+---
+
+## 2026-12-19: Evening reminders, install moved to the menu, text overflow fixes (feature 7 of 8)
+
+- **Decided:** ADR 0033. No push server yet (needs sign-in), so reminders come three ways: a Bunty pop-up in the app, a phone notification when allowed and KYA KARU is running, and a daily "📝 Mark today's classes" alarm in the calendar file for when the app is closed.
+- **Built:** `lib/reminders.ts` (pure, tested) decides what's due: the evening reminder from the student's time (7/8/9/10 PM or any time) if today's classes aren't marked, skipping trip days; ticket booking the evening before it opens and that morning; Tatkal morning. Each shows once. `ReminderHost` checks every minute and when the app comes back to the front; tapping a notification opens the right screen. Settings in Bunty settings → 🔔 Reminders.
+- **Founder feedback, install:** offline is a plus point, not the main thing. The big install card is gone from Home; install now lives in the desktop side menu and on the Me tab, with a small pinging dot on Me in the bottom bar until installed.
+- **Founder feedback, overflowing text:** scanned all 19 screens at 320, 375, 768, 1024 and 1280 px. Fixed: tool tiles on laptop screens (3 squeezed columns, cut subtitles) now 2 columns with wrapping text; long subject and holiday names wrap to two lines instead of being cut (subjects, graph, leave planner, exams, calendar, side menu).
+- **Also fixed:** marking several days at once listed the same subject twice under Bunty's reply (and caused a React warning); now "MATHS · No class ×2".
+- **Checks:** core 250 / web 103 tests, production build OK. Reminders section checked on a phone; side-menu install item checked on desktop.
+- **Not tested:** a real phone notification (the browser pane blocks notification permission) and the evening pop-up firing live (today, a Saturday, has no sample classes; the tests cover it).
+- **Next:** feature 8, "Share to KYA KARU" on Android.
+
+---
+
+## 2026-12-19: Works offline and installs like an app (Phase 1 remaining feature 6 of 8)
+
+- **Decided:** ADR 0032. A hand-written service worker instead of Serwist (planned in ADR 0003): ~120 lines of our own code, no build plugin or dependency, and full control of the offline screen list.
+- **Built:** `/sw.js` (route handler, new version every build) saves all 19 screens and their files on first open; pages are network first with a 4 s timeout, then the saved copy, then a new `/offline` page; static files are kept and old ones cleaned up after updates; `/api` untouched. `lib/offline-pages.ts` lists the screens, with a test that compares it to every `page.tsx`. Manifest with PNG icons (new indigo "?" icon, maskable and Apple versions), `en-IN`, and long-press shortcuts from the feature registry. Install card on Home and Me (one tap on Android/desktop Chrome, steps on iPhone, "Not now" for 14 days). Offline / back-online pill. Photo reading says "No internet" up front on all three upload screens.
+- **Checked on a production build with the server switched off:** Today opened with all numbers and styling; tapping "Semester graph" fell back to a full page load from the saved copy; "aaj sab classes gaya" in chat marked 2 classes; an unsaved address showed the offline page; the pill showed when the browser went offline. The install card shows the steps in the preview browser (it doesn't offer Chrome's one-tap prompt). Test copy's worker, caches and data were cleared afterwards.
+- **Tests:** 250 core, 96 web (offline screen list).
+- **Next:** evening reminders (feature 7 of 8).
+
+## 2026-12-19: Calendar file for Google / Apple / Outlook (Phase 1 remaining feature 5 of 8)
+
+- **Decided:** ADR 0031. The private calendar link from ADR 0015 needs the student's data on our server, which waits for sign-in (ADR 0017), so Phase 1 ships a `.ics` file made on the phone instead.
+- **Built:** `toIcs` in `packages/core/src/calendar/ics.ts` (no dependency: line folding at 75 bytes that never splits Hindi letters, escaping, IST → UTC, all-day events, reminders). `lib/calendar-export.ts` turns the model into events: classes from today (room, ⭐ test days, labs, lenient prof; classes inside saved trips left out), holidays and breaks, extra working days, exam periods, Bunty's likely end-sem dates, leave trips, booking-open and Tatkal reminders. The `/attendance/calendar` screen has a live event count, switches for each part, a reminder before each class (off/5/10/15 min), Download and Share buttons, and steps for Google, iPhone and Outlook. A 📆 "Google Calendar" tile on Today shows "✓ Added" or "⚠️ Changed: add again".
+- **Checked in the browser:** the sample semester made 181 events; the file had CRLF lines, 9:00 AM IST written as 03:30 UTC and the booking reminder. After adding a test holiday the tile and the screen both said to add it again. Fixed: the "changed" check would have fired every day as classes passed, so it now rebuilds events as of the day the file was added; "1 exam weeks" wording. Test data removed afterwards.
+- **Tests:** 250 core (4 .ics), 95 web (5 calendar export, including "not stale just because days passed").
+- **Next:** works offline and installs like an app (feature 6 of 8), done the same day.
+
+## 2026-12-19: College calendar upload and local holidays (Phase 1 remaining feature 4 of 8)
+
+- **Built:** `/attendance/setup/calendar/import` (ADR 0030), from a new "Upload college calendar" card on the calendar screen. Photo (AI, the same reader with `doc: "calendar"`), or Excel/Word/CSV/PDF/pasted text read on the phone for free. A Check-it list shows every date with a switch and a ✎ editor before anything is saved; events like fee payment, dates already saved and dates outside the semester start switched off; the calendar's semester dates can replace the saved ones. "Try a sample" fills a made-up calendar inside the student's semester.
+- **Local holidays:** any holiday can be marked 📌 local; `localHolidayAsks` (core) finds last year's local holidays coming round within a week on a class day, and Today asks "is it a holiday again?" with Yes / No. Yes adds the day (asked again next year), No changes nothing.
+- **Checked in the browser (phone + desktop):** the sample's 5 lines → 4 dates on and the fee line off; the working Saturday saved with Monday's timetable; the local-holiday card showed for a test entry from last year, Yes added the day and the card went away. Fixed: the 🇮🇳 flag shows as "IN" on Windows (now 🏛️), the sample used dates outside the semester, "Annual fest to no classes" kept a stray word, long names were cut off, and the No button didn't fit on a phone. Test data removed afterwards.
+- **Tests:** 246 core (6 local-holiday), 90 web (12 calendar reading + local asks with sample data).
+- **Next:** calendar link for Google / Apple / Outlook (.ics), feature 5 of 8, done the same day as a file (ADR 0031).
+
+## 2026-12-19: Exam & trip-home predictor (Phase 1 remaining feature 3 of 8)
+
+- **Built:** `/attendance/exams` (ADR 0029). Add seniors' or your own past mid-sem/end-sem schedules by a quick form (first/last paper, papers, days off between), pasting a WhatsApp message, an Excel/Word/CSV/PDF file (all free, on the phone) or a photo (AI, same reader as timetables). Bunty predicts first and last paper as windows with a confidence chip, prep leave, gaps, the likely order, the travel day, and when train or bus booking opens (60 days ahead for trains, Tatkal the day before; settings with a checked date). Official dates replace the guess and show how far off it was.
+- **Also:** Today gets an "Exams & trip home" tile and a booking countdown card; Bunty answers exam and ticket questions in chat; past semesters' exam ranges count as your own records; this semester's official schedule becomes a past record when you start the next one.
+- **Checked in the browser (phone):** pasted a 5-line date sheet → 5 papers read; predicted 2–8 Mar to 12–19 Mar; travel Sat 20 Mar, booking opens Tue 19 Jan (31 days); chat answered both questions without AI. Fixed: paper rows overflowed on phones; exam and travel bands overlapped on the timeline.
+- **Tests:** 240 core (11 predictor, 7 exam phrases), 80 web (15 date reading, 3 chat).
+- **Next:** college calendar upload + local holidays asked again next year (feature 4 of 8), done the same day.
+
+## 2026-12-19: Bunty's AI helper, 20 a day (Phase 1 remaining feature 2 of 8, done)
+
+- **Built:** messages Bunty's phrases miss go to `/api/bunty` (ADR 0028). The AI rewrites them into Bunty's own phrases, which his code applies with Undo; it can't change data any other way. 20 AI messages a day per student on KYA KARU's key ("✨ 17 of 20 AI chats left today · phrases unlimited"); the student's own key removes the limit and lets Bunty talk about anything. Off-topic on KYA KARU's key suggests adding your own key, with a button. Stress goes to Tele-MANAS 14416.
+- **Tested with the founder's free Gemini key:** two-day "sir nahi aaye the" marked the right days after a fix; off-topic and wellbeing replies worked.
+- **Phrases grew** from what the AI test showed: day ranges, late/proxy, "9 baje wali class", "attend nahi kar paya"; several-day or contradictory sentences now go to the AI instead of being guessed (222 core, 62 web tests).
+- **Learned:** the light Gemini model mixes up "this Monday" and "last Monday"; weekday names in the facts plus a past-tense check in code fix it.
+- **Next:** exam & trip-home predictor (feature 3 of 8), done the same day.
+
+## 2026-12-19: Talk to Bunty: phrases and voice (Phase 1 remaining feature 2 of 8, first half)
+
+- **Built:** `/attendance/chat` (ADR 0027). Students type or press 🎤 and speak in English, Hindi or Hinglish. About 60 common phrases work with no AI and no internet: marking ("aaj sir nahi aaye", "पहली दो नहीं गया, बाकी गया"), planning ("sirf third class jaunga"), the calendar ("25 को लोकल छुट्टी है", "mid sem exams 15 se 22 feb tak") and questions ("kitne bunk bache?", "25 se 28 ghar ja sakta hoon?"). Marks apply at once with Undo. The floating Bunty and a new "Talk to Bunty" tile open the chat; a phrase guide shows on the first visit and behind 💡.
+- **Core:** `attendance/phrases.ts` with 85 phrase tests (209 core tests in total); web chat tests on the sample data (48 web tests).
+- **Saved:** day plans said to Bunty (`dayPlans`, the Today planner starts from them) and local holidays (`local: true`, for next year's yes/no question).
+- **Found while checking:** "tomorrow" was being turned into yesterday when marking; a plan and the bunk answer called everything "safe" while OS was under target. Both fixed.
+- **Still to do for the chat:** the AI layer for sentences the rules miss (founder's call on daily limit and privacy).
+
+## 2026-12-19: Leave planner (Phase 1 remaining feature 1 of 8)
+
+- **Built:** `/attendance/leave`. Pick dates (or Tomorrow / Next 3 days / Long weekend / Next week) and see every class missed, each subject's % now → after, and Bunty's verdict. "How many days can I take off?" for this month, next month or the whole semester. Trips can be saved, edited and deleted; Today's safe bunks, the day planner and Bunty's brief then plan around them.
+- **Core:** `leaveSessions`, `leaveImpact`, `bestDaysOff`, `withPlannedLeave` with 9 tests (124 core tests in total).
+- **Found while checking:** a subject at 62% was labelled "Safe" because it could still recover by the semester's end. Added a "Below for now" status. Also renamed "Back on" to "Last day away", and the screen now recognises an already-saved trip so it can't be saved twice.
+- **Founder notes queued:** local holidays that Bunty asks about again next year (with the college calendar step), and a much larger set of Hinglish/English Bunty lines (with the chat step).
+- **Next:** chat with Bunty.
+
+## 2026-12-19: Labs count as one class
+
+- Founder: at their college a long lab counts as **one** class. Recorded as ADR 0026.
+- Photo/file reading no longer turns a 3- or 4-period lab into ×3/×4; the timetable editor defaults every class to 1 with the hint "A lab usually counts once. Raise it if your college counts every hour." Sample data updated. Saved classes keep their weight.
+- 38 web tests pass.
+
+## 2026-12-19: First real photo read (free Gemini key)
+
+- Founder added a free Gemini key in `apps/web/.env.local` (git-ignored; `PHOTO_READERS=gemini` so nothing bills Claude while testing).
+- First try failed: Google said `gemini-helium` was "experiencing high demand" (503), which the app showed as "Something went wrong". **Fixed:** busy answers now say busy, and each key tries backup models (`gemini-3.5-flash-lite`) first. 38 web tests.
+- Second and third tries worked through the normal upload screen in ~30–40 s: 30 of 30 classes, codes, rooms, breaks skipped, batch note. Miss: three-period labs end one period early; the student corrects it on Check it.
+- **Real college photo (founder's B.Tech IT 4th sem, angled notice-board photo):** `gemini-helium` read all 22 classes correctly, including two 4-period merged lab cells (1:10–5:00 PM), full subject names from the legend, and a note about the DBMS/OOPM lab batches. Not saved; the founder's sample data is unchanged.
+- **Next:** photos from more colleges (handwritten, blurry, rotated); decide how many classes a long lab counts as.
+
+## 2026-12-19: Photo reader chain, own AI keys, files without AI
+
+- Founder: "what if my account runs out?", "can't there be a free default AI?", "let students use their own Gemini/ChatGPT/DeepSeek key", "PDF, Word, CSV too", and on cost: the founder pays while testing; once public, the student's own key pays (or it's free). Recorded as [ADR 0025](decisions/0025-photo-reader-chain-own-keys-files.md).
+- Checked current provider docs: a chat subscription isn't an API key; Gemini's free plan may use content to improve Google's products; Google says keep keys off web pages; Gemini, OpenAI and DeepSeek all take the OpenAI chat format with an image.
+- **Built:** reader chain (KYA KARU's Claude → free Gemini → student's key, `PHOTO_READERS`, `PHOTO_FREE_LIMIT`); "Use your own AI" sheet (key kept on the device only); Excel/Word/CSV/PDF read on the phone (merged lab cells, legends, PDFs rebuilt from word positions; scanned PDFs go to the AI); new messages ("photo reader is off", "your key didn't work", "out of credit", "busy"); `apps/web/.env.example`. 35 web tests (was 7).
+- **Found:** an empty `PHOTO_FREE_LIMIT` meant "0 free photos" (fixed); Windows' zip tool writes backslash paths, which made my handmade test Excel file unreadable (the app was fine).
+- **Not done:** no real AI call yet with any provider; on-device text recognition for photos (possible later, would reuse the table reader); a free-photo limit that can't be bypassed needs sign-in.
+
+## 2026-12-19: Active Bunty, own target, photo timetable, exceptions, desktop layout
+
+- Founder asks: rough end dates ("2nd week of July"), the student's own target vs the college 75%, timetable from a photo with a confirm step, visible tools (the bottom links weren't recognisably clickable), an always-watching Bunty who pops up on skips in Hinglish and English, exceptions for lenient professors, and a **web-first** product with the mobile app paused.
+- Decisions: [ADR 0020](decisions/0020-web-first-mobile-app-paused.md) web first, [0021](decisions/0021-own-attendance-target.md) own target + rough dates, [0022](decisions/0022-active-bunty.md) active Bunty (rule-based now, LLM chat later), [0023](decisions/0023-timetable-photo-claude.md) photo reading with Claude, [0024](decisions/0024-lenient-professor-exceptions.md) exceptions.
+- **Core:** `calendar/rough.ts`, `attendance/target.ts`, `attendance/reaction.ts`, and a `relaxed` flag through suggestions and day plans. 114 tests.
+- **App:** desktop side menu and two-column Today; "Bunty's tools" grid near the top (graph, timetable, photo, subjects, holidays, semesters, dates & target, Bunty settings); Bunty pop-ups with Undo / "Okay, I'll go"; three modes and two languages; Ask Bunty brief; semester setup with rough date and My target; photo upload → Claude → "Check it" review → save; lenient-professor switch and ⭐ test/viva flag. Web app gets Vitest (7 tests for the photo conversion).
+- **Fixed during checks:** sheets drawn under the sticky column on desktop (now portalled to the page body); "13 classs"; the day planner calling a subject already below target "safe"; the Ask Bunty button covering Save buttons; phone layout pushing class marking far down; a 3-hour lab counting as 1 when its later hours had no period; the timetable editor showing old and new classes together after a mid-semester change; deleting or replacing a marked class would have dropped its past attendance (now it ends yesterday instead).
+- **Not done:** live photo reading needs Anthropic credentials on the server and hasn't been tried on real timetables; Bunty's chat; leave planner; reminders; exam & trip-home predictor.
+- **Next:** founder review in the browser; then the leave planner and Bunty chat.
+
+## 2026-12-19: Past semesters and the year view
+
+- Founder: "Yes, keep them" (past semesters, for a year graph), and "make it user friendly". Recorded as [ADR 0018](decisions/0018-keep-past-semesters.md); the spec's open question is closed.
+- **Storage:** `history` list in the device document. A finished semester is a full copy (so its graphs recompute exactly); older semesters can be typed in as attended/held numbers. Existing saved data gets an empty history automatically.
+- **Screens:** My semesters (`/attendance/semesters`), linked from Today and the graph. The graph gains **Year** and **All sems** ranges ("Your journey"), and `?sem=<id>` opens a past semester read-only. Sample data now includes three past semesters (two full, one typed in).
+- **Charts:** semesters never overlap in time, so the timeline is one series with gaps, named directly, rather than a colour per semester; this works for 8 or 10 semesters without running out of distinct colours.
+- **Friendliness:** a Bunty line under the numbers says in one sentence what they mean; short range labels that fit a phone; plain button names ("Next sem →", "Add an older semester"); deleting asks first.
+- **Fixed during the phone check:** the add button overlapped the title, "Start next →" wrapped onto two lines, and Bunty said "this semester" when no semester was running.
+- **Next:** founder review. Then the remaining Phase 1 features (photo timetable, leave planner, exam & trip-home predictor, reminders, Bunty chat), then the full website (ADR 0019).
+
+## 2026-12-19: Semester graph
+
+- Founder asked for a **"Semester graph"**: the rate of attending classes against an **ideal rate**, with several ideal options.
+- **Core** (`attendance/trend.ts`): running % per day (overall and per subject, starting from mid-semester baselines), weekly rates, `paceFor` (share of remaining classes needed to finish at a target; integer maths, brute-force tested) and `projectFinal`. 93 tests.
+- **Screen** `/attendance/graph`: subject and range filters; ideal-rate picker (Minimum / Safe / 85% / 90% / Every class / Custom), saved; four headline tiles; attendance-over-time line with minimum and ideal lines, pace projections and crosshair tooltip; week-by-week bars; every-subject bars; table view. Indigo "Semester graph" card added to the Today screen.
+- **Charts** follow the dataviz method: one y-axis, 2px lines, rounded bars on the baseline, direct labels on reference lines, tooltips that list every series, a table view. Running the palette validator showed the **subject colours failed** (a grey slot with too little colour, two cyans below 3:1 contrast); replaced with a validated set, and saved subjects are moved to the new colours automatically.
+- Learned: the first tooltip covered the line it described; tooltips now sit beside the crosshair in the half of the chart the data isn't in.
+- **Next:** founder review; year / past-semester view needs a decision on keeping past semesters.
+
+## 2026-12-19: Attendance setup screens and marking (Phase 1 UI)
+
+- Founder asked for a good UI where **everything can be added, edited and deleted** (semester, subjects, time slots, weekly timetable, dates), and for holidays to come from **one popular Indian calendar** covering every religion.
+- Decisions: holiday data from drikpanchang's Indian calendar, spot-checked against timeanddate, each festival tagged with religion and type ([ADR 0016](decisions/0016-holidays-from-indian-calendar.md)); student data stored on the device for now behind one store module ([ADR 0017](decisions/0017-local-first-storage.md)).
+- **Data:** India **2026 and 2027** lists, 48 entries each across National, Hindu, Muslim, Christian, Sikh, Jain, Buddhist, Parsi and regional festivals. The 17 national holidays are on by default; the rest are suggestions the student switches on.
+- **Core:** `timetable.ts` (period timings, default Indian college day, clash detection, periods a lab covers) and `records.ts` (marks + mid-semester baseline → A/H/R per subject, "forgot to mark" list). 86 tests.
+- **App screens** (`/attendance/setup/*`): setup hub with a progress ring and "Fill sample data" / "Start over"; **semester** (dates, minimum %, Saturday rule, emergency bunks, medical-leave rule, live working-days count); **subjects** (add/edit/delete, colour, type, own minimum, mid-semester start numbers); **timetable** (week-at-a-glance colour grid, day view with free periods, add/edit/delete classes in a bottom sheet, quick period picking, lab weight, clash warnings, copy a day to other days, editable period timings and breaks); **holidays & calendar** (working-days counter, colour-coded month calendar, tap a day to mark holiday / exams / vacation / working day, college dates list, Indian holidays with on/off switches).
+- **Today screen** now runs on the student's data: overall % and safe bunks, week date strip, "forgot to mark" nudge, per-class marking (Went / Bunked / No class / Leave), "went to all" / "bunked all", and Bunty's **plan the day**: tap classes between Going and Skip and see each subject's % before and after.
+- Checked at 375px in the browser: every screen, marking, adding an exam week from the calendar, editing a lab. Fixed: period time boxes were too narrow; buttons wrapped; a below-minimum subject still showed "bunks left"; December had no Christmas until the 2026 list was added.
+- **Next:** founder review of the screens; then graphs (spec §4.6), the leave planner, and the timetable photo reader.
+
+## 2026-12-19: India calendar, working days, part-day plans
+
+- Founder's additions, written into the [Phase 1 spec](phases/phase-1-attendance.md): **India first**, with national and festival holidays built in and the student's own college calendar on top; real **working days** (minus Sundays, Saturday rule, holidays, exams); **attend part of a day** ("skip the first 2, go for the last 2"); a ready **marking sheet** generated from the timetable photo; **Google Calendar**; and Bunty's scope limited to attendance and classes.
+- Decisions: built-in DoPT national holiday list + college calendar overrides ([ADR 0014](decisions/0014-india-holiday-calendar.md)); Google Calendar via a private subscription link first, two-way sign-in later because Google's sensitive-scope verification caps unverified apps at 100 users ([ADR 0015](decisions/0015-google-calendar-integration.md)).
+- Built in core: the **calendar engine** (working days, compensatory days, timetable changes, sessions, R) with the **India 2027 holiday list**, and the **day planner** (`planDay`, `recommendDay`). 68 tests in total.
+  - Learned: the 2027 list could only be read from secondary sites (two agreed on all 17 dates); the data file is flagged `verified: false` and a test checks every date against its printed weekday.
+- **Next:** the timetable + semester setup screens and storage (`packages/db`, offline), so the Today screen runs on the student's own data.
+
+## 2026-12-19: Workspace scaffolded, attendance maths built
+
+- Founder set the **primary design rule: attraction first** ([ADR 0012](decisions/0012-attraction-first-design.md)). Claude adds animations, hover effects and trending touches without asking; the founder removes what they don't like. Every addition is logged in [design/additions.md](design/additions.md). Recorded in CLAUDE.md and project memory.
+- **Monorepo scaffolded** ([ADR 0013](decisions/0013-monorepo-scaffold-conventions.md)): pnpm 10 via Corepack, Turborepo, TypeScript 6 (7 can't type-check Next builds yet), Next.js 16, React 19, Tailwind 4, Vitest 5. Workflow doc: [05-workflows.md](05-workflows.md).
+- **`packages/core`**: the feature registry (`features.ts`, ADR 0011) and the Phase 1 attendance maths: summary numbers, safe skips, recovery, skip simulation, session tally (weights, extra classes, excused policy) and go/skip suggestions. 34 tests, including brute-force checks over 7,722 inputs.
+  - Learned: the brute-force test caught a bug in the spec's safe-skips formula: it could promise more skips than there are classes left. Fixed with a cap at R; spec updated.
+- **`apps/web`**: mobile-first app shell with the fixed bottom bar (Home · Ask Sheru · Squad · Me), home screen, Squad hub built from the registry, and the attendance Today screen running on core with demo data. Builds clean; checked at 375px with no overflow and no console errors.
+- **Next:** Phase 1 data: timetable, semester and holidays → generated sessions (`R`), then marking (offline-first) and `packages/db`.
+
 ## 2026-12-19: Project kickoff
 
 - Defined the idea: an AI-first companion for hostelers covering attendance, money, food, resources, career and hostel life. See [vision](01-vision.md).

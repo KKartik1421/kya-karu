@@ -10,11 +10,16 @@ export interface GuideMedia {
   readonly loop?: string;
   /** First frame of the loop. */
   readonly poster?: string;
+  /**
+   * Where the face sits in `image`, for round profile pictures (squad dock, sidebar):
+   * CSS background-size and background-position that fill a circle with the head.
+   */
+  readonly face?: { readonly size: string; readonly pos: string };
 }
 
 export const GUIDE_MEDIA: Readonly<Record<string, GuideMedia>> = {
-  sheru: { image: '/mascots/sheru.webp', loop: '/mascots/sheru-walk-sm.mp4', poster: '/mascots/sheru-poster.webp' },
-  bunty: { image: '/mascots/bunty.webp', loop: '/mascots/bunty-loop.mp4', poster: '/mascots/bunty-poster.webp' },
+  sheru: { image: '/mascots/sheru.webp', loop: '/mascots/sheru-walk-sm.mp4', poster: '/mascots/sheru-poster.webp', face: { size: '207% auto', pos: '50% 2%' } },
+  bunty: { image: '/mascots/bunty.webp', loop: '/mascots/bunty-loop.mp4', poster: '/mascots/bunty-poster.webp', face: { size: '194% auto', pos: '54% 4%' } },
 };
 
 /**

@@ -101,3 +101,13 @@ Every animation, hover effect, micro-interaction or trending visual touch added 
 | 2026-12-20 | Telegram showcase (homepage) | A Telegram chat mock that plays Bunty's plan → "Kya hua?" → "Analysis update ho gaya" → the warning on a loop, Telegram-blue glow; still for reduced motion | Live |
 | 2026-12-20 | Telegram reel card | Bunty's 11th card: the mark card mid-tap with a bobbing "Analysis update ho gaya" | Live |
 | 2026-12-20 | Extension plan question | Orange "?" badge on the extension icon and a glowing question in its popup until the plan time is picked | Live |
+| 2026-12-21 | Card opens into a panel (homepage) | Each "what Bunty can do" card grows out of its own spot into a panel (FLIP, 620 ms, soft overshoot), the feature list rises in a stagger, and it shrinks back into the card on close; blurred backdrop; a fade for reduced motion | Live |
+| 2026-12-21 | "+" badge on reel cards | A small "+" on each card that turns 90° on hover, so cards read as openable | Live |
+| 2026-12-21 | "Real college life" visual | Three stacked chips: DBMS → OS with a "SWAPPED" tag, "Sharma sir · 2 weeks", and a dark "🔒 Maths · final 81%" | Live |
+| 2026-12-21 | 🔁 swap panel (Today) | A warm panel slides open under the class: "9:00 AM pe kaunsi class hui?" with each subject's colour dot, then the other half of the swap | Live |
+| 2026-12-21 | Teacher on leave sheet | Teacher chips, date presets and a live "N classes won't count" that updates as you pick | Live |
+| 2026-12-21 | Final-record preview | "🔒 Final: X% (a/h)" in the Classes over card, turning red when below target | Live |
+| 2026-12-21 | Squad dock (website rail) | Three overlapping guide faces that fan out into a dock on hover: faces lift and grow, a green live dot pings, a peek card above plays the guide's clip | Live |
+| 2026-12-21 | Guide faces in menus | Round faces cropped from each guide's art (emoji on their colour until art exists) in the phone menu and the app's side menu | Live |
+| 2026-12-21 | Squad button (website rail) | One round Sheru face with an indigo count badge that grows on hover; replaces the stacked faces | Live |
+| 2026-12-21 | 🏠 Home pill | A black pill with a house icon on every app screen that lifts on hover and tilts its icon | Live |

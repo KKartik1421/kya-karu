@@ -8,6 +8,25 @@ import Link from 'next/link';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
+/**
+ * Straight back to the KYA KARU homepage from anywhere in the app (ADR 0059). History doesn't
+ * stack: AppHistory turns it into a real "back" when the homepage is the page below.
+ */
+export function HomePill({ className = '' }: { className?: string }) {
+  return (
+    <Link
+      href="/"
+      aria-label="KYA KARU homepage"
+      className={`group inline-flex items-center gap-1.5 rounded-full bg-ink px-3 py-1.5 text-[11px] font-bold tracking-wider text-white uppercase shadow-[0_6px_16px_rgb(11_11_11/0.16)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_10px_22px_rgb(11_11_11/0.22)] active:scale-95 ${className}`}
+    >
+      <svg aria-hidden viewBox="0 0 16 16" className="size-3.5 transition-transform duration-300 group-hover:-rotate-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M2.5 7.2 8 2.5l5.5 4.7V13a.8.8 0 0 1-.8.8H9.6V10H6.4v3.8H3.3a.8.8 0 0 1-.8-.8z" />
+      </svg>
+      Home
+    </Link>
+  );
+}
+
 export function PageHeader({
   eyebrow,
   title,
@@ -22,14 +41,17 @@ export function PageHeader({
   return (
     <header className="flex items-end justify-between gap-3">
       <div className="min-w-0">
-        {back && (
-          <Link
-            href={back}
-            className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-white/50 px-3 py-1.5 text-[11px] font-bold tracking-wider text-mute uppercase transition-colors hover:text-ink"
-          >
-            ← Back
-          </Link>
-        )}
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <HomePill />
+          {back && (
+            <Link
+              href={back}
+              className="group inline-flex items-center gap-1.5 rounded-full bg-white/60 px-3 py-1.5 text-[11px] font-bold tracking-wider text-mute uppercase transition-all duration-300 hover:bg-white hover:text-ink"
+            >
+              <span className="transition-transform duration-300 group-hover:-translate-x-0.5">←</span> Back
+            </Link>
+          )}
+        </div>
         {eyebrow && <p className="text-[10px] font-bold tracking-[.3em] text-mute uppercase">{eyebrow}</p>}
         <h1 className="mt-1 text-[36px] leading-[.92] font-black uppercase [font-stretch:125%]">{title}</h1>
       </div>

@@ -7,11 +7,14 @@
 import Link from 'next/link';
 import type { Subject } from '@/lib/store';
 
-type Value = Record<string, { min: number | null; target: number | null }>;
+type Value = Record<string, { min: number | null; target: number | null; aim?: number }>;
 
 export function SubjectTargets({ subjects, value, onChange, overall, college }: { subjects: readonly Subject[]; value: Value; onChange: (v: Value) => void; overall: number; college: number }) {
   const set = (id: string, k: 'min' | 'target', n: number | null) => onChange({ ...value, [id]: { ...(value[id] ?? { min: null, target: null }), [k]: n } });
   const own = Object.values(value).filter((v) => v.target !== null || v.min !== null).length;
+  const strict = subjects.filter((s) => !s.relaxed);
+  const lenient = subjects.filter((s) => s.relaxed);
+  const setAim = (id: string, n: number) => onChange({ ...value, [id]: { ...(value[id] ?? { min: null, target: null }), aim: Math.max(0, Math.min(100, n)) } });
   return (
     <div className="space-y-3">
       <div>
@@ -26,8 +29,9 @@ export function SubjectTargets({ subjects, value, onChange, overall, college }: 
           Add your subjects first, then set a target for any of them here →
         </Link>
       ) : (
+        <>
         <ul className="divide-y divide-line rounded-[18px] bg-white/60 px-3">
-          {subjects.map((s) => {
+          {strict.map((s) => {
             const v = value[s.id] ?? { min: null, target: null };
             return (
               <li key={s.id} className="space-y-2 py-3">
@@ -43,6 +47,31 @@ export function SubjectTargets({ subjects, value, onChange, overall, college }: 
             );
           })}
         </ul>
+        {lenient.length > 0 && (
+          <div className="space-y-2 rounded-[18px] bg-skip/10 p-3">
+            <p className="text-xs font-black">😎 Lenient profs · on their own</p>
+            <p className="text-[11px] text-mute">Not in your overall %, no college minimum. Just how much of each you want to attend.</p>
+            <ul className="space-y-2">
+              {lenient.map((s) => {
+                const aim = value[s.id]?.aim ?? s.relaxedTarget ?? 0;
+                return (
+                  <li key={s.id} className="flex flex-wrap items-center gap-2">
+                    <span className="flex min-w-0 flex-1 items-center gap-2 text-sm font-black">
+                      <span className="size-2.5 shrink-0 rounded-full" style={{ background: s.color }} />
+                      <span className="min-w-0 [overflow-wrap:anywhere]">{s.name}</span>
+                    </span>
+                    <span className="flex items-center gap-1 rounded-full bg-white px-1 py-1">
+                      <button type="button" aria-label={`Lower ${s.name} aim`} onClick={() => setAim(s.id, aim - 5)} className="grid size-7 place-items-center rounded-full font-black transition-colors hover:bg-ink/5">−</button>
+                      <span className="min-w-[5.5rem] text-center text-xs font-black tabular-nums">{aim === 0 ? 'Jab mann ho' : `${aim}%`}</span>
+                      <button type="button" aria-label={`Raise ${s.name} aim`} onClick={() => setAim(s.id, aim + 5)} className="grid size-7 place-items-center rounded-full font-black transition-colors hover:bg-ink/5">+</button>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+        </>
       )}
     </div>
   );

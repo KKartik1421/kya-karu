@@ -31,6 +31,11 @@ export interface Feature {
   readonly pitch: string;
   /** What it does, in a few short student-language points (website, squad cards). Built or planned, per `status`. */
   readonly highlights: readonly string[];
+  /**
+   * Everything behind each highlight, in the same order (ADR 0057): shown when a homepage card is
+   * opened. Optional: a guide not built yet can leave it out.
+   */
+  readonly details?: readonly (readonly string[])[];
   readonly guide: Guide;
   /** App route, under `apps/web/app/(features)/`. */
   readonly route: `/${string}`;
@@ -61,12 +66,102 @@ export const FEATURES = [
       'Timetable from a photo, PDF or Excel: your subjects drop straight in',
       'Holidays & exams: breaks, home trips, days off and local holidays',
       'Plan the day: skip the first two, go for the last two, or log an extra class',
+      'Real college life: syllabus over early, teacher on leave, classes swapped',
       'Leave analysis: every trip checked, a warning before a risky one',
       'Exam dates, rough or exact, and the day to book the train home',
       'Tap the mic: “aaj sir nahi aaye” and it’s marked, live',
       'You vs Bunty’s plan graphs, attendance sheet, locked semester reports',
       'Bunty on Telegram: your plan at the time you pick, mark in 3 taps',
       'Bunty in your browser: reminders even with the app closed',
+    ],
+    details: [
+      [
+        'Your exact % overall and for every subject, updated the moment you mark',
+        'Safe bunks left: how many classes you can still skip and stay at your target',
+        'Your own target: one for everything, or per subject (a lab that needs 80%)',
+        'The college minimum and your target, shown side by side',
+        'Starting mid-semester? Enter your portal numbers and carry on',
+        'Below the line? Bunty says exactly how many classes in a row get you back',
+      ],
+      [
+        'Every class gets a call: 🔴 must go · 🟠 go · 🟡 your call · 🟢 can skip',
+        'Plans for this week, any month, and the whole semester, ready the moment setup is done',
+        'Changes live: go to a class he said you could skip, and that bunk is saved for later',
+        'Flag a test or viva ⭐ and that class becomes a must-go',
+        'See when you followed Bunty and when you didn’t',
+      ],
+      [
+        'Snap a photo, or upload a PDF, Excel, Word or CSV file',
+        'AI reads it; you check every row before anything is saved',
+        'Or build it yourself: add subjects, then just set the days and times',
+        'Labs count as one class, or more if your college counts them so',
+        'On Android, share a timetable photo straight from WhatsApp',
+      ],
+      [
+        'The whole year as a calendar: every holiday at a glance',
+        'National and festival holidays for every religion, built in',
+        'Upload your college calendar, or add dates yourself',
+        'Local holidays: Bunty asks again next year if it’s still a holiday',
+        'Mid-sems, end-sems, lab exams and semester breaks, all in one list',
+        'Home trips after any exam, and days off for weddings, fests and hikes',
+        '👨‍🏫 Teacher on leave: just their classes drop out for those days',
+      ],
+      [
+        '“Skip the first two, go for the last two”: Bunty checks it’s safe',
+        'Extra class, workshop or seminar on a weekend: add it in a tap',
+        'A whole day: no class, holiday, or classes on a day that’s normally off',
+        'Went to all, or bunked all: one tap',
+        '🔁 Swapped class: say which subject was actually taught',
+      ],
+      [
+        '🏁 Classes over: when a subject’s syllabus ends early, its % becomes final',
+        '👨‍🏫 Teacher on leave: their classes don’t count for those days; nothing else changes',
+        '🔁 Classes swapped: the slot counts for the subject actually taught, both ways',
+        '😎 Lenient prof: that subject goes on its own, with your own aim, never in your overall',
+        'Just say it: “OS ka syllabus khatam”, “Sharma sir 2 hafte chhutti pe”, “DBMS ki jagah OS hua”',
+        'Everything re-plans instantly: %, bunks, graphs, Telegram and the extension',
+      ],
+      [
+        'Every trip and day off checked against your target',
+        'Which subjects fall short, and by how many classes',
+        'A safer date suggested when yours is risky',
+        'Tickets already booked? What to do so you stay safe',
+        'Bunty warns you the moment you plan a risky trip',
+      ],
+      [
+        'Exam dates rough (“2nd week of March”) or exact, paper by paper',
+        'Bunty guesses the dates from seniors’ or past date sheets',
+        'An exam timetable for mid-sems and end-sems',
+        'The best day to travel home, and when to book (Tatkal too)',
+      ],
+      [
+        'Talk or type in Hindi, English or Hinglish',
+        'Dozens of everyday phrases: “aaj sir nahi aaye”, “pehli do nahi gaya”',
+        '“25 ko local holiday hai”, “kitne bunk bache?”, “kal jaun?”',
+        'New: “DBMS ki jagah OS hua”, “OS ka syllabus khatam”, “sir 2 hafte chhutti pe”',
+        'You see it mark live, with Undo',
+        'Anything unusual? Optional AI with your own free key',
+      ],
+      [
+        'You vs Bunty’s plan, week by week or month by month',
+        'Your pace: where you’ll end up if you keep going like this',
+        'Attendance sheet: every class of every subject, like a register',
+        'Save the sheet for a week, a month or the whole semester',
+        'The semester locks itself as a report when it ends; browse every semester',
+      ],
+      [
+        'Your day’s plan the night before, in the morning, or before your first class',
+        'Mark in 3 taps: pick the class, say what happened, done',
+        'A warning if you bunk a class Bunty said was a must-go',
+        'Ticket reminders before your trips',
+        'Type /mark, /time, or a line like “aaj DBMS ki jagah OS hua”',
+      ],
+      [
+        'A small note in the corner of your screen, even with the tab closed',
+        'Your plan at the time you pick, a mark reminder in the evening',
+        'Trip and ticket reminders',
+        'Uses almost no memory and reads nothing else in your browser',
+      ],
     ],
     intro: [
       { id: 'home', kind: 'text', ask: 'Ghar kahan hai? Trip ki yaad main dilaunga.', askEn: "Where's home? I'll remind you about trips.", placeholder: 'Jaise: Patna', maxLength: 40 },

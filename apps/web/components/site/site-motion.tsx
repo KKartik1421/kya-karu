@@ -20,6 +20,17 @@ export function scrollToSection(target: string | number): void {
   else window.scrollTo({ top: y, behavior: reduced() ? 'auto' : 'smooth' });
 }
 
+/** Pause the page's smooth scroll while something sits on top of it (an opened card), and resume. */
+export function holdScroll(hold: boolean): void {
+  if (hold) {
+    lenis?.stop();
+    document.documentElement.style.overflow = 'hidden';
+  } else {
+    lenis?.start();
+    document.documentElement.style.overflow = '';
+  }
+}
+
 /** Section stops for Space / the jump key, top to bottom. */
 const STOPS = ['#top', '#story', '#bunty', '#extension', '#package', '#why', '#helper', '#squad', '#roadmap', '#ask'];
 

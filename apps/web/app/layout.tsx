@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Archivo, Mukta } from 'next/font/google';
 import Script from 'next/script';
+import { AppHistory } from '@/components/app-history';
 import { PwaHost } from '@/components/pwa';
 import './globals.css';
 
@@ -39,6 +40,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {/* The website (/) and the app (/home and everything under it) have their own layouts (ADR 0035). */}
         {children}
         <PwaHost />
+        <AppHistory />
       </body>
     </html>
   );

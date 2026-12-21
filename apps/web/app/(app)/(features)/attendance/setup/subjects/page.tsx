@@ -1,7 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { localToday, overallTarget, subjectMin, subjectTarget } from '@/lib/model';
+import { summarise } from '@kyakaru/core/attendance';
+import { buildModel, isEnded, lenientAim, localToday, overallTarget, subjectMin, subjectTarget } from '@/lib/model';
+import { buntySay } from '@/lib/bunty-bus';
 import { Button, Card, Eyebrow, Field, PageHeader, Segmented, Sheet, Toggle, inputClass } from '@/components/ui';
 import { SUBJECT_COLORS, isActiveSlot, newId, updateData, useAppData, useHydrated, type Subject, type SubjectType } from '@/lib/store';
 
@@ -55,10 +57,18 @@ export default function SubjectsPage() {
                 <span className="line-clamp-2 block leading-tight font-bold">{s.name}</span>
                 <span className="block text-xs text-mute">
                   {s.teacher ? `${s.teacher} · ` : ''}
-                  {TYPE_LABEL[s.type]} · min {subjectMin(data, s)}%{s.target !== undefined ? ` · my target ${subjectTarget(data, s)}%` : ''} · {classCount(s.id)} class{classCount(s.id) === 1 ? '' : 'es'}/week
+                  {TYPE_LABEL[s.type]}
+                  {s.relaxed ? '' : ` · min ${subjectMin(data, s)}%${s.target !== undefined ? ` · my target ${subjectTarget(data, s)}%` : ''}`} · {classCount(s.id)} class{classCount(s.id) === 1 ? '' : 'es'}/week
                   {s.baseline ? ` · from ${s.baseline.attended}/${s.baseline.held}` : ''}
                 </span>
-                {s.relaxed && <span className="mt-1 inline-block rounded-full bg-skip/15 px-2 py-0.5 text-[10px] font-bold text-skip">😎 Chill prof · attendance not checked</span>}
+                <span className="mt-1 flex flex-wrap gap-1">
+                  {s.relaxed && (
+                    <span className="inline-block rounded-full bg-skip/15 px-2 py-0.5 text-[10px] font-bold text-skip">
+                      😎 Lenient prof · on its own · {lenientAim(s) ? `my aim ${lenientAim(s)}%` : 'whenever I like'}
+                    </span>
+                  )}
+                  {s.endedOn && <EndedBadge data={data} subject={s} />}
+                </span>
               </span>
               <span className="text-mute transition-transform group-hover:translate-x-0.5">✎</span>
             </button>
@@ -95,6 +105,7 @@ function SubjectSheet({
   classCount: number;
   onClose: () => void;
 }) {
+  const data = useAppData();
   const [name, setName] = useState(subject?.name ?? '');
   const [code, setCode] = useState(subject?.code ?? '');
   const [type, setType] = useState<SubjectType>(subject?.type ?? 'theory');
@@ -104,7 +115,9 @@ function SubjectSheet({
   const [ownTarget, setOwnTarget] = useState<number | null>(subject?.target ?? null);
   const [midSem, setMidSem] = useState(!!subject?.baseline);
   const [relaxed, setRelaxed] = useState(!!subject?.relaxed);
-  const [relaxedInOverall, setRelaxedInOverall] = useState(!!subject?.relaxedInOverall);
+  const [aim, setAim] = useState<number>(subject?.relaxedTarget ?? 50);
+  const [ended, setEnded] = useState(!!subject?.endedOn);
+  const [endedOn, setEndedOn] = useState<string>(subject?.endedOn ?? localToday());
   const [attended, setAttended] = useState(subject?.baseline?.attended ?? 0);
   const [held, setHeld] = useState(subject?.baseline?.held ?? 0);
   const [asOf, setAsOf] = useState(subject?.baseline?.asOf ?? localToday());
@@ -112,7 +125,20 @@ function SubjectSheet({
   const baselineOk = !midSem || (Number.isInteger(attended) && Number.isInteger(held) && attended >= 0 && held >= attended && !!asOf);
   const minOk = ownMin === null || (Number.isInteger(ownMin) && ownMin >= 1 && ownMin <= 100);
   const targetOk = ownTarget === null || (Number.isInteger(ownTarget) && ownTarget >= 1 && ownTarget <= 100);
-  const ok = name.trim().length > 0 && baselineOk && minOk && targetOk;
+  const aimOk = !relaxed || (Number.isInteger(aim) && aim >= 0 && aim <= 100);
+  const endOk = !ended || /^\d{4}-\d{2}-\d{2}$/.test(endedOn);
+  const ok = name.trim().length > 0 && baselineOk && minOk && targetOk && aimOk && endOk;
+
+  const finalPreview = (() => {
+    if (!subject || !ended || !endOk) return null;
+    const trial = { ...data, subjects: data.subjects.map((s) => (s.id === subject.id ? { ...s, endedOn } : s)) };
+    const input = buildModel(trial, endedOn < localToday() ? localToday() : endedOn).inputs[subject.id];
+    if (!input) return null;
+    const sum = summarise({ ...input, remaining: 0 });
+    const target = relaxed ? aim : subjectTarget(data, subject);
+    const p = sum.percent;
+    return { attended: input.attended, held: input.held, pct: p === null ? '—' : `${Math.floor(p)}%`, target, below: p !== null && target > 0 && p < target };
+  })();
 
   const save = () => {
     const next: Subject = {
@@ -121,12 +147,27 @@ function SubjectSheet({
       ...(code.trim() ? { code: code.trim() } : {}),
       type,
       color,
+      // Kept while lenient (ignored then), so switching lenient off brings them back.
       ...(ownMin !== null ? { minPercent: ownMin } : {}),
       ...(teacher.trim() ? { teacher: teacher.trim() } : {}),
       ...(ownTarget !== null ? { target: ownTarget } : {}),
       ...(midSem ? { baseline: { attended, held, asOf } } : {}),
-      ...(relaxed ? { relaxed: true, ...(relaxedInOverall ? { relaxedInOverall: true } : {}) } : {}),
+      ...(relaxed ? { relaxed: true, relaxedTarget: aim } : {}),
+      ...(ended ? { endedOn } : {}),
     };
+    const newlyEnded = ended && (!subject?.endedOn || subject.endedOn !== endedOn);
+    if (newlyEnded && subject) {
+      const fin = finalPreview;
+      if (fin && fin.below) {
+        buntySay({
+          tone: 'warn',
+          title: `${next.name}: ${fin.pct} pe final 🔒`,
+          text: `Target ${fin.target}% tha. Ab ye badal nahi sakta, baaki subjects pe dhyan de.`,
+        });
+      } else if (fin) {
+        buntySay({ tone: 'ok', title: `${next.name} khatam 🏁`, text: `${fin.pct} pe final. Ab Bunty iski classes plan nahi karega.` });
+      }
+    }
     updateData((d) => ({
       ...d,
       subjects: subject ? d.subjects.map((s) => (s.id === subject.id ? next : s)) : [...d.subjects, next],
@@ -209,6 +250,7 @@ function SubjectSheet({
         )}
       </Field>
 
+      {!relaxed && (<>
       <Card className="space-y-3 !bg-white/60">
         <div className="flex items-center justify-between gap-3">
           <div>
@@ -258,27 +300,80 @@ function SubjectSheet({
         )}
       </Card>
 
+      </>)}
+
       <Card className={`space-y-3 transition-colors ${relaxed ? '!bg-skip/10' : '!bg-white/60'}`}>
         <div className="flex items-center justify-between gap-3">
           <div>
             <p className="font-bold">😎 Lenient professor</p>
-            <p className="text-xs text-mute">Attendance isn&apos;t checked in this subject. Bunty won&apos;t nag about it, but you still see its real %.</p>
+            <p className="text-xs text-mute">The prof doesn&apos;t check attendance. This subject goes on its own: never in your overall %, no college minimum, just your own aim.</p>
           </div>
           <Toggle label="Lenient professor" checked={relaxed} onChange={setRelaxed} />
         </div>
         {relaxed && (
-          <>
-            <div className="flex items-center justify-between gap-3 border-t border-line pt-3">
-              <div>
-                <p className="text-sm font-bold">Count it in my overall %</p>
-                <p className="text-xs text-mute">{relaxedInOverall ? 'Included, like any other subject.' : 'Left out, so it doesn’t drag your overall down.'}</p>
-              </div>
-              <Toggle label="Count in overall" checked={relaxedInOverall} onChange={setRelaxedInOverall} />
+          <div className="space-y-2.5 border-t border-line pt-3 animate-rise">
+            <p className="text-sm font-bold">Kitni classes jaana chahta hai?</p>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                { v: 0, l: 'Jab mann ho' },
+                { v: 25, l: '25%' },
+                { v: 40, l: '40%' },
+                { v: 50, l: '50%' },
+                { v: 60, l: '60%' },
+                { v: 75, l: '75%' },
+              ].map((o) => (
+                <button
+                  key={o.v}
+                  type="button"
+                  aria-pressed={aim === o.v}
+                  onClick={() => setAim(o.v)}
+                  className={`rounded-full px-3 py-1.5 text-xs font-bold transition-all active:scale-95 ${aim === o.v ? 'bg-skip text-white shadow-[0_6px_14px_rgb(0_0_0/0.12)]' : 'bg-white text-mute hover:text-ink'}`}
+                >
+                  {o.l}
+                </button>
+              ))}
             </div>
-            <p className="text-xs text-mute">Tip: if this prof suddenly announces a test or viva, flag that class as important and Bunty will tell you to go.</p>
-          </>
+            <Field label="My aim for this class (%)" error={aimOk ? null : 'A whole number from 0 to 100'}>
+              {(id) => <input id={id} type="number" inputMode="numeric" min={0} max={100} className={inputClass} value={Number.isNaN(aim) ? '' : aim} onChange={(e) => setAim(Number.parseInt(e.target.value, 10))} />}
+            </Field>
+            <p className="text-xs text-mute">
+              {aim === 0
+                ? 'Bunty never nags about this one. You still see its real %.'
+                : `Bunty keeps you at ${aim}% in this class, separately from everything else.`}{' '}
+              A sudden test or viva? Flag that class ⭐ and Bunty says go.
+            </p>
+          </div>
         )}
       </Card>
+
+      {subject && (
+        <Card className={`space-y-3 transition-colors ${ended ? '!bg-ink/[.06]' : '!bg-white/60'}`}>
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="font-bold">🏁 Classes over</p>
+              <p className="text-xs text-mute">Syllabus done before the semester ends? Its record so far becomes final, and Bunty stops planning it.</p>
+            </div>
+            <Toggle label="Classes over" checked={ended} onChange={setEnded} />
+          </div>
+          {ended && (
+            <div className="space-y-2.5 animate-rise">
+              <Field label="Last class was on" error={endOk ? null : 'Pick a date'}>
+                {(id) => <input id={id} type="date" className={inputClass} value={endedOn} onChange={(e) => setEndedOn(e.target.value)} />}
+              </Field>
+              {finalPreview && (
+                <div className={`rounded-2xl px-4 py-3 text-sm ${finalPreview.below ? 'bg-must/10 text-must' : 'bg-white'}`}>
+                  <p className="font-black">
+                    🔒 Final: {finalPreview.pct} ({finalPreview.attended}/{finalPreview.held})
+                  </p>
+                  <p className="text-xs opacity-80">
+                    {finalPreview.below ? `Below your ${finalPreview.target}%. This can't be fixed later.` : 'Classes after this date are dropped. Undo any time by switching this off.'}
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+        </Card>
+      )}
 
       <Card className="space-y-3 !bg-white/60">
         <div className="flex items-center justify-between gap-3">
@@ -311,4 +406,17 @@ function SubjectSheet({
       </Card>
     </Sheet>
   );
+}
+
+/** "🏁 Classes over · final 78%", or "🏁 Ends 15 Feb" for a date still ahead (ADR 0057). */
+function EndedBadge({ data, subject }: { data: ReturnType<typeof useAppData>; subject: Subject }) {
+  const today = localToday();
+  if (!subject.endedOn) return null;
+  if (!isEnded(subject, today)) {
+    const [y, m, d] = subject.endedOn.split('-').map(Number);
+    return <span className="inline-block rounded-full bg-ink/8 px-2 py-0.5 text-[10px] font-bold text-ink/70">🏁 Ends {new Date(y!, m! - 1, d!).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</span>;
+  }
+  const input = buildModel(data, today).inputs[subject.id];
+  const p = input ? summarise(input).percent : null;
+  return <span className="inline-block rounded-full bg-ink px-2 py-0.5 text-[10px] font-bold text-white">🔒 Classes over · final {p === null ? '—' : `${Math.floor(p)}%`}</span>;
 }

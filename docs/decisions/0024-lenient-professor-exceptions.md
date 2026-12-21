@@ -28,3 +28,7 @@ The founder: "Some professors are very lenient. Even if you don't attend any of 
 
 - Students see honest numbers without nagging where it doesn't matter.
 - If a lenient professor starts checking, turning the switch off restores normal planning immediately; no data is lost.
+
+## Later change (2026-12-21)
+
+The switch to count a lenient subject in the overall % was removed by [ADR 0057](0057-real-college-life-class-changes.md): a lenient subject is now always on its own, with the student's own aim. The rest of this decision (⭐ test/viva flags, no nagging) stands.

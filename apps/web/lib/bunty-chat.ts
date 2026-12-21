@@ -25,11 +25,11 @@ import {
 } from '@kyakaru/core/attendance';
 import { BOOKING_RULES, WEEKDAY_NAMES, addDays, bookingPlan, classifyDay, travelDay, weekdayOf, type IsoDate } from '@kyakaru/core/calendar';
 import { buntyPrefs, buntySays, type Tone } from './bunty';
-import { buildModel, countsInOverall, overallTarget, planningInputs, type AttendanceModel } from './model';
+import { buildModel, countsInOverall, overallTarget, planningInputs, subjectTarget, type AttendanceModel } from './model';
 import type { AiReply, ChatFacts } from './chat-ai/schema';
 import { examPrediction, nextExamKind } from './exams';
 import { nextTripBooking, tripName } from './trips';
-import { newId, type AppData, type BuntyLang, type StoredEntry } from './store';
+import { newId, type AppData, type BuntyLang, type StoredEntry, type TeacherLeave } from './store';
 
 export interface ChatReply {
   readonly intent: Intent['kind'] | 'wellbeing' | 'off-topic' | 'ai';
@@ -121,8 +121,8 @@ function say(key: string, lang: BuntyLang, rng: Rng, vars: Record<string, string
 }
 
 export const EXAMPLES: Record<BuntyLang, readonly string[]> = {
-  hinglish: ['aaj sir nahi aaye', 'sab classes gaya', 'pehli do nahi gaya, baaki gaya', 'sirf third class jaunga', '25 ko local holiday hai', 'kitne bunk bache?', 'kal jaun?', '25 se 28 ghar ja sakta hoon?'],
-  english: ['no class today', 'went to all classes', 'missed the first two, attended the rest', "I'll only go to the third class", '25th is a local holiday', 'how many bunks left?', 'should I go tomorrow?', 'can I go home from 25th to 28th?'],
+  hinglish: ['aaj sir nahi aaye', 'sab classes gaya', 'pehli do nahi gaya, baaki gaya', 'sirf third class jaunga', '25 ko local holiday hai', 'kitne bunk bache?', 'kal jaun?', '25 se 28 ghar ja sakta hoon?', 'aaj DBMS ki jagah OS hua', 'OS ka syllabus khatam', 'Sharma sir 2 hafte chhutti pe hain'],
+  english: ['no class today', 'went to all classes', 'missed the first two, attended the rest', "I'll only go to the third class", '25th is a local holiday', 'how many bunks left?', 'should I go tomorrow?', 'can I go home from 25th to 28th?', 'OS happened instead of DBMS today', 'OS syllabus is over', 'Sharma sir is on leave for 2 weeks'],
 };
 
 const subjectName = (data: AppData, id: string) => {
@@ -184,6 +184,12 @@ export function buntyReply(message: string, data: AppData, today: IsoDate, rng: 
       return markReply(intent, data, model, today, lang, rng);
     case 'plan':
       return planReply(intent, data, model, today, en);
+    case 'ended':
+      return endedReply(intent, data, today, en);
+    case 'teacher-leave':
+      return teacherLeaveReply(intent, data, model, today, en);
+    case 'swap':
+      return swapReply(intent, data, model, today, en);
     case 'ask':
       return askReply(intent.topic, intent, data, model, today, en, lang);
   }
@@ -322,6 +328,87 @@ const ENTRY_NAME: Record<CalendarKind, { en: string; hi: string }> = {
   vacation: { en: 'Vacation', hi: 'Vacation' },
   'exam-period': { en: 'Exams', hi: 'Exams' },
 };
+
+/** "OS ka syllabus khatam" (ADR 0057): the subject's record becomes final. */
+function endedReply(intent: Extract<Intent, { kind: 'ended' }>, data: AppData, today: IsoDate, en: boolean): ChatReply {
+  const change = (d: AppData): AppData => ({ ...d, subjects: d.subjects.map((s) => (intent.subjectIds.includes(s.id) ? { ...s, endedOn: intent.date } : s)) });
+  const after = buildModel(change(data), today > intent.date ? today : intent.date);
+  const lines = intent.subjectIds.map((id) => {
+    const s = data.subjects.find((x) => x.id === id)!;
+    const i = after.inputs[id];
+    const p = i ? summarise({ ...i, remaining: 0 }).percent : null;
+    const target = subjectTarget(data, s);
+    return { name: subjectName(data, id), p, a: i?.attended ?? 0, h: i?.held ?? 0, below: p !== null && target > 0 && p < target, target };
+  });
+  const below = lines.filter((l) => l.below);
+  const list = lines.map((l) => `${l.name} ${pct(l.p)} (${l.a}/${l.h})`).join(', ');
+  const warn = below.length
+    ? en
+      ? ` ⚠ ${below.map((l) => l.name).join(', ')} ends below your ${below[0]!.target}%, and that can't be fixed now.`
+      : ` ⚠ ${below.map((l) => l.name).join(', ')} target ${below[0]!.target}% se neeche final hua, ab badal nahi sakta.`
+    : '';
+  return {
+    intent: 'ended',
+    tone: below.length ? 'warn' : 'cheer',
+    text: en
+      ? `🏁 Classes over from ${when(intent.date, today, true)}. Final: ${list}. I've stopped planning ${lines.length === 1 ? 'it' : 'them'}.${warn}`
+      : `🏁 ${when(intent.date, today, false)} se classes khatam. Final: ${list}. Ab main ${lines.length === 1 ? 'isko' : 'inko'} plan nahi karunga.${warn}`,
+    chips: lines.map((l) => `🔒 ${l.name} · ${pct(l.p)}`),
+    change,
+    link: { href: '/attendance/setup/subjects', label: en ? 'Open subjects' : 'Subjects kholo' },
+  };
+}
+
+/** "Sharma sir 2 hafte chhutti pe hain" (ADR 0057): their classes drop out of those days. */
+function teacherLeaveReply(intent: Extract<Intent, { kind: 'teacher-leave' }>, data: AppData, model: AttendanceModel, today: IsoDate, en: boolean): ChatReply {
+  const teachers = [...new Set(intent.subjectIds.map((id) => data.subjects.find((s) => s.id === id)?.teacher).filter(Boolean))];
+  const teacher = teachers.length === 1 ? teachers[0]! : undefined;
+  const leave: TeacherLeave = { id: newId('tleave'), subjectIds: intent.subjectIds, from: intent.from, to: intent.to, ...(teacher ? { teacher } : {}) };
+  const lost = model.sessions.filter((s) => s.date >= intent.from && s.date <= intent.to && intent.subjectIds.includes(s.subjectId)).length;
+  const who = teacher ?? intent.subjectIds.map((id) => subjectName(data, id)).join(', ');
+  const span = intent.from === intent.to ? short(intent.from) : `${short(intent.from)} – ${short(intent.to)}`;
+  return {
+    intent: 'teacher-leave',
+    tone: 'cheer',
+    text: en
+      ? `👨‍🏫 ${who} on leave, ${span}. ${lost ? `${plural(lost, 'class')} won't count` : 'No classes of theirs in those days'}. Everything else stays.`
+      : `👨‍🏫 ${who} chhutti pe, ${span}. ${lost ? `${lost} class${lost === 1 ? '' : 'es'} count nahi hongi` : 'Un dino unki koi class nahi'}. Baaki sab waisa hi.`,
+    chips: intent.subjectIds.map((id) => `${subjectName(data, id)} · 👨‍🏫`),
+    change: (d) => ({ ...d, teacherLeaves: [...(d.teacherLeaves ?? []), leave] }),
+    link: { href: '/attendance/setup/calendar#teacher', label: en ? 'See or change' : 'Dekho ya badlo' },
+  };
+}
+
+/** "aaj DBMS ki jagah OS hua" (ADR 0057): that slot counts for the other subject. */
+function swapReply(intent: Extract<Intent, { kind: 'swap' }>, data: AppData, model: AttendanceModel, today: IsoDate, en: boolean): ChatReply {
+  const slot = model.sessions.find((s) => s.date === intent.date && s.subjectId === intent.from);
+  if (!slot) {
+    return {
+      intent: 'swap',
+      tone: 'warn',
+      text: en
+        ? `There's no ${subjectName(data, intent.from)} class ${when(intent.date, today, true)} to swap.`
+        : `${when(intent.date, today, false)} ${subjectName(data, intent.from)} ki class hai hi nahi, kya badlun?`,
+    };
+  }
+  const key = sessionKey(slot.date, slot.slotId);
+  const timetable = data.slots.find((x) => x.id === slot.slotId)?.subjectId ?? slot.subjectId;
+  return {
+    intent: 'swap',
+    tone: 'cheer',
+    text: en
+      ? `🔁 Done: the ${slot.start} ${subjectName(data, intent.from)} class counts for ${subjectName(data, intent.to)}. Mark it as usual.`
+      : `🔁 Ho gaya: ${slot.start} wali ${subjectName(data, intent.from)} class ab ${subjectName(data, intent.to)} mein ginegi. Mark waise hi kar.`,
+    chips: [`${subjectName(data, intent.from)} → ${subjectName(data, intent.to)}`],
+    change: (d) => {
+      const swaps = { ...d.swaps };
+      if (intent.to === timetable) delete swaps[key];
+      else swaps[key] = intent.to;
+      return { ...d, swaps };
+    },
+    link: { href: '/attendance', label: en ? 'Open today' : 'Aaj kholo' },
+  };
+}
 
 function calendarReply(intent: Extract<Intent, { kind: 'calendar' }>, data: AppData, model: AttendanceModel, today: IsoDate, en: boolean): ChatReply {
   const name = ENTRY_NAME[intent.entry];

@@ -35,3 +35,17 @@ describe('feature registry', () => {
     expect(s).toHaveLength(FEATURES.length + 1);
   });
 });
+
+describe('card details (ADR 0057)', () => {
+  it('gives every highlight its own list, in the same order', () => {
+    for (const f of FEATURES as readonly Feature[]) {
+      if (!f.details) continue;
+      expect(f.details).toHaveLength(f.highlights.length);
+      for (const list of f.details) expect(list.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('opens every card of a guide that is out (live or beta)', () => {
+    for (const f of (FEATURES as readonly Feature[]).filter((x) => x.status === 'live' || x.status === 'beta')) expect(f.details?.length).toBe(f.highlights.length);
+  });
+});

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { SHERU, isOpenable, visibleFeatures } from '@kyakaru/core';
 import { AccountRow } from '@/components/account-card';
+import { GuideAvatar } from '@/components/guide-avatar';
 import { InstallButton } from '@/components/pwa';
 
 /**
@@ -24,7 +25,7 @@ export function SideNav() {
   const isOn = (href: string) => (pathname === href || pathname.startsWith(`${href}/`));
 
   return (
-    <aside className="fixed inset-y-0 left-0 z-40 hidden w-72 flex-col overflow-y-auto overscroll-contain border-r border-line bg-bone-2/70 px-5 py-7 backdrop-blur-xl [scrollbar-width:thin] lg:flex">
+    <aside className="fixed inset-y-0 left-0 z-40 hidden w-72 flex-col overflow-y-auto [&>*]:shrink-0 overscroll-contain border-r border-line bg-bone-2/70 px-5 py-7 backdrop-blur-xl [scrollbar-width:thin] lg:flex">
       <Link href="/home" className="group px-3 text-2xl font-black tracking-tight [font-stretch:125%]">
         KYA KARU<span className="inline-block text-indigo transition-transform duration-500 group-hover:rotate-12">?</span>
       </Link>
@@ -59,8 +60,9 @@ export function SideNav() {
           const on = isOn(f.route);
           const body = (
             <>
-              <span className={`grid size-9 place-items-center rounded-xl text-xl transition-transform duration-300 ${open ? 'bg-white group-hover:-rotate-12' : 'bg-white/40 grayscale'}`}>
-                {f.guide.emoji}
+              <span className={`relative transition-transform duration-300 ${open ? 'group-hover:-rotate-12 group-hover:scale-110' : ''}`}>
+                <GuideAvatar id={f.guide.id} emoji={f.guide.emoji} size={38} />
+                {open && <span className="absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full bg-[#16a34a] ring-2 ring-white" />}
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-sm leading-tight font-bold">{f.name}</span>
@@ -95,7 +97,9 @@ export function SideNav() {
         href="/ask"
         className="group flex items-center gap-3 overflow-hidden rounded-[22px] bg-indigo p-4 text-white shadow-[0_14px_34px_rgb(91_61_245/0.3)] transition-transform duration-500 hover:-translate-y-0.5"
       >
-        <span className="grid size-11 shrink-0 place-items-center rounded-full bg-white/15 text-2xl animate-bob">{SHERU.emoji}</span>
+        <span className="shrink-0 rounded-full ring-2 ring-white/25 animate-bob">
+          <GuideAvatar id={SHERU.id} emoji={SHERU.emoji} size={44} />
+        </span>
         <span>
           <span className="block text-[10px] font-bold tracking-[.25em] text-white/70 uppercase">Confused?</span>
           <span className="block font-black uppercase [font-stretch:120%]">Ask Sheru</span>

@@ -7,15 +7,22 @@
  * the arrows, so scrolling the page passes the section in one screen; "See all" opens them as a grid.
  * Guides and cards come from the registry (ADR 0011), illustrations from reel-visuals.tsx.
  */
-import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { GUIDE_COLORS } from '@/lib/mascots';
 import { GenericVisual, GUIDE_ICONS, REEL_VISUALS } from './reel-visuals';
+import { holdScroll } from './site-motion';
 
 export interface ReelGuide {
   readonly id: string;
   readonly name: string;
   readonly emoji: string;
   readonly highlights: readonly string[];
+  /** Everything behind each highlight (ADR 0057), shown when its card is opened. */
+  readonly details?: readonly (readonly string[])[];
+  /** Where the guide lives in the app. */
+  readonly href?: string;
   /** Live now, or the phase it arrives in. */
   readonly live: boolean;
   readonly phase: number;
@@ -59,6 +66,8 @@ export function FeatureReel({ guides, initial }: { guides: readonly ReelGuide[];
 
   const [all, setAll] = useState(false);
   const row = useRef<HTMLDivElement>(null);
+  /** The card opened into a full panel, and the card it grew out of (ADR 0057). */
+  const [opened, setOpened] = useState<{ i: number; el: HTMLElement } | null>(null);
 
   // Counter follows the row's scroll position.
   const onRowScroll = () => {
@@ -259,7 +268,14 @@ export function FeatureReel({ guides, initial }: { guides: readonly ReelGuide[];
               const icon = icons[i % icons.length]!;
               return (
                 // Still frame reads the hover; only the card inside lifts (no edge flicker).
-                <div key={h} data-cursor={g.name} className={`group shrink-0 snap-start ${all ? 'w-full' : 'w-[72vw] sm:w-[300px] md:w-[min(30vw,380px)]'}`}>
+                <div key={h} data-cursor="Open" className={`group shrink-0 snap-start ${all ? 'w-full' : 'w-[72vw] sm:w-[300px] md:w-[min(30vw,380px)]'}`}>
+                <button
+                  type="button"
+                  aria-haspopup="dialog"
+                  aria-label={`${h}. Open for everything it does`}
+                  onClick={(e) => setOpened({ i, el: e.currentTarget })}
+                  className={`block w-full rounded-[32px] text-left outline-none focus-visible:ring-4 focus-visible:ring-indigo/40 ${opened?.i === i ? 'opacity-0' : ''}`}
+                >
                 <article
                   style={{ background: bg, animationDelay: `${i * 60}ms` }}
                   className={`relative flex aspect-[0.82] w-full animate-[rise_.6s_cubic-bezier(.16,1,.3,1)_both] flex-col justify-between overflow-hidden rounded-[32px] p-6 transition-transform duration-500 ease-[cubic-bezier(.16,1,.3,1)] group-hover:-translate-y-2 ${
@@ -273,13 +289,167 @@ export function FeatureReel({ guides, initial }: { guides: readonly ReelGuide[];
                   </div>
                   <div className="relative my-4 grid flex-1 place-items-center">{visuals[i] ?? <GenericVisual icon={icon} />}</div>
                   <p className="relative text-[clamp(22px,2.1vw,30px)] leading-[1.02] font-black tracking-[-.01em] [font-stretch:112%]">{h}</p>
+                  <span
+                    aria-hidden
+                    className={`absolute right-5 bottom-5 grid size-9 place-items-center rounded-full text-lg font-black transition-transform duration-500 ease-[cubic-bezier(.16,1,.3,1)] group-hover:scale-110 group-hover:rotate-90 ${dark ? 'bg-white text-ink' : 'bg-ink text-white'}`}
+                  >
+                    +
+                  </span>
                 </article>
+                </button>
                 </div>
               );
             })}
           </div>
         </div>
       </div>
+      {opened && (
+        <CardPanel
+          key={`${g.id}-${opened.i}`}
+          from={opened.el}
+          n={opened.i}
+          total={items.length}
+          title={items[opened.i]!}
+          details={g.details?.[opened.i]}
+          visual={visuals[opened.i] ?? <GenericVisual icon={icons[opened.i % icons.length]!} />}
+          icon={icons[opened.i % icons.length]!}
+          bg={TINTS[opened.i % TINTS.length]!}
+          guide={g}
+          onClose={() => setOpened(null)}
+        />
+      )}
     </section>
+  );
+}
+
+/**
+ * An opened card (ADR 0057): the panel grows out of the card it was tapped on, the list of
+ * everything it does rises in, and it shrinks back into the card on close. Esc, the backdrop
+ * or × closes it. Reduced motion: a plain fade.
+ */
+function CardPanel({ from, n, total, title, details, visual, icon, bg, guide, onClose }: { from: HTMLElement; n: number; total: number; title: string; details: readonly string[] | undefined; visual: ReactNode; icon: string; bg: string; guide: ReelGuide; onClose: () => void }) {
+  const panel = useRef<HTMLDivElement>(null);
+  const shade = useRef<HTMLDivElement>(null);
+  const closeBtn = useRef<HTMLButtonElement>(null);
+  const closing = useRef(false);
+  const dark = bg === '#5b3df5' || bg === '#0b0b0b';
+  const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /** The card's box as a transform on the panel: where the panel starts and ends.
+   *  Measures the panel's real box, so any running animation is stopped first. */
+  const cardTransform = () => {
+    const el = panel.current!;
+    el.getAnimations().forEach((a) => a.cancel());
+    const a = from.getBoundingClientRect();
+    const b = el.getBoundingClientRect();
+    return `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.width / b.width}, ${a.height / b.height})`;
+  };
+
+  useLayoutEffect(() => {
+    holdScroll(true);
+    const el = panel.current;
+    if (el) {
+      if (reduced()) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 });
+      else el.animate([{ transform: cardTransform(), borderRadius: '32px' }, { transform: 'none', borderRadius: '36px' }], { duration: 620, easing: 'cubic-bezier(.16,1,.3,1)' });
+    }
+    const fade = shade.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, fill: 'both' });
+    closeBtn.current?.focus({ preventScroll: true });
+    return () => {
+      // React may run this twice in development: drop the first run's animations so the second measures cleanly.
+      el?.getAnimations().forEach((a) => a.cancel());
+      fade?.cancel();
+      holdScroll(false);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const close = () => {
+    if (closing.current) return;
+    closing.current = true;
+    const el = panel.current;
+    const done = () => {
+      onClose();
+      from.focus({ preventScroll: true });
+    };
+    if (!el || reduced()) return done();
+    el.querySelector<HTMLElement>('[data-body]')?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' });
+    shade.current?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 420, fill: 'forwards' });
+    // Start from wherever the panel is right now (it may still be opening), so it never jumps.
+    const now = getComputedStyle(el).transform;
+    const target = cardTransform();
+    el.animate([{ transform: now === 'none' ? 'none' : now, borderRadius: '36px' }, { transform: target, borderRadius: '32px' }], { duration: 460, easing: 'cubic-bezier(.7,0,.2,1)', fill: 'forwards' }).onfinish = done;
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return createPortal(
+    <div className="fixed inset-0 z-[80] grid place-items-center p-3 sm:p-6" role="dialog" aria-modal="true" aria-label={title}>
+      <div ref={shade} onClick={close} className="absolute inset-0 bg-ink/45 backdrop-blur-md" />
+      <div
+        ref={panel}
+        data-lenis-prevent
+        style={{ background: bg }}
+        className={`relative max-h-[88vh] w-full max-w-[620px] origin-top-left overflow-y-auto overscroll-contain rounded-[36px] shadow-[0_40px_120px_rgb(11_11_11/0.45)] ${dark ? 'text-white' : 'text-ink'}`}
+      >
+        <div data-body className="animate-[fadeIn_.45s_ease-out_.18s_both] p-6 sm:p-8">
+          <div className="flex items-start justify-between gap-4">
+            <span className={`text-[12px] font-black tracking-[.3em] ${dark ? 'text-white/55' : 'text-ink/45'}`}>
+              {String(n + 1).padStart(2, '0')} / {String(total).padStart(2, '0')} · {guide.emoji} {guide.name}
+            </span>
+            <button
+              ref={closeBtn}
+              type="button"
+              onClick={close}
+              aria-label="Close"
+              className={`grid size-10 shrink-0 place-items-center rounded-full text-xl font-black transition-transform duration-300 hover:rotate-90 ${dark ? 'bg-white text-ink' : 'bg-ink text-white'}`}
+            >
+              ×
+            </button>
+          </div>
+          <div className="relative mt-4 grid h-44 place-items-center overflow-hidden rounded-[26px] bg-white/10 sm:h-52">
+            <span aria-hidden className={`pointer-events-none absolute -right-8 -bottom-10 size-48 rounded-full blur-2xl ${dark ? 'bg-white/10' : 'bg-indigo/20'}`} />
+            <div className="relative grid w-full scale-[.9] place-items-center">{visual}</div>
+          </div>
+          <h4 className="mt-6 flex items-start gap-3 text-[clamp(24px,4.4vw,34px)] leading-[1.02] font-black tracking-[-.01em] [font-stretch:112%]">
+            <span className="text-[.9em]">{icon}</span>
+            <span>{title}</span>
+          </h4>
+          {details && details.length > 0 ? (
+            <ul className="mt-6 space-y-2.5">
+              {details.map((d, i) => (
+                <li
+                  key={d}
+                  style={{ animationDelay: `${260 + i * 70}ms` }}
+                  className={`flex animate-[rise_.55s_cubic-bezier(.16,1,.3,1)_both] items-start gap-3 rounded-2xl px-4 py-3 text-[15px] leading-snug font-semibold ${dark ? 'bg-white/10' : 'bg-white/55'}`}
+                >
+                  <span aria-hidden className={`mt-[.15em] grid size-5 shrink-0 place-items-center rounded-full text-[10px] font-black ${dark ? 'bg-white text-ink' : 'bg-ink text-white'}`}>
+                    ✓
+                  </span>
+                  <span>{d}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className={`mt-6 rounded-2xl px-4 py-3 text-sm font-semibold ${dark ? 'bg-white/10' : 'bg-white/55'}`}>Coming in Phase {guide.phase}. The full list lands when {guide.name} does.</p>
+          )}
+          {guide.live && guide.href && (
+            <Link
+              href={guide.href}
+              className={`mt-6 inline-flex items-center gap-2 rounded-full px-5 py-3 text-xs font-black tracking-[.2em] uppercase transition-transform duration-300 hover:-translate-y-0.5 ${dark ? 'bg-white text-ink' : 'bg-ink text-white'}`}
+            >
+              Try it with {guide.name} →
+            </Link>
+          )}
+        </div>
+      </div>
+    </div>,
+    document.body,
   );
 }

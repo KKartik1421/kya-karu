@@ -10,7 +10,7 @@ import { AttendanceSheet } from '@/components/attendance-sheet';
 import { Button, PageHeader, Segmented } from '@/components/ui';
 import { Bunty, ChartCard, IDEALS, LegendStroke, Stat, floorPct, idealFor, idealName } from '@/components/graph-bits';
 import { useBuntyPlan, youVsBunty } from '@/lib/bunty-plan';
-import { localToday, subjectMin, useModel, type AttendanceModel } from '@/lib/model';
+import { countsInOverall, isEnded, lenientAim, localToday, overallSubjectInputs, subjectMin, useModel, type AttendanceModel } from '@/lib/model';
 import { pastAsData, useAppData, useHydrated, type AppData, type IdealSetting, type PastSemester } from '@/lib/store';
 
 type Range = 'month' | 'semester';
@@ -187,19 +187,25 @@ function SemesterView({
   const rules = model.rules!;
   const subject = view.subjects.find((s) => s.id === subjectId);
   const excused = view.semester?.excused ?? 'excluded';
+  // The overall leaves lenient profs out (ADR 0057); one subject's own view shows all of its classes.
+  const shown = useMemo(() => {
+    if (subject) return model.sessions;
+    const ok = new Set(view.subjects.filter(countsInOverall).map((s) => s.id));
+    return model.sessions.filter((s) => ok.has(s.subjectId));
+  }, [model.sessions, view.subjects, subject]);
   const trend = useMemo(
     () =>
       attendanceTrend(
-        model.sessions,
+        shown,
         view.marks,
         view.subjects.map((s) => ({ subjectId: s.id, minPercent: subjectMin(view, s), ...(s.baseline ? { baseline: s.baseline } : {}) })),
         today,
         excused,
       ),
-    [model.sessions, view, today, excused],
+    [shown, view, today, excused],
   );
 
-  const input: AttendanceInput = subject ? model.inputs[subject.id]! : overallInput(model.inputs, minimum);
+  const input: AttendanceInput = subject ? model.inputs[subject.id]! : overallInput(overallSubjectInputs(view, model.inputs), minimum);
   const summary = summarise(input);
   const pace = paceFor(input, ideal);
   const rateSoFar = input.held > 0 ? (100 * input.attended) / input.held : 100;
@@ -209,7 +215,7 @@ function SemesterView({
   const from = range === 'semester' ? rules.semesterStart : addDays(today, -30) > rules.semesterStart ? addDays(today, -30) : rules.semesterStart;
   const to = range === 'semester' ? rules.lastTeachingDay : today < rules.lastTeachingDay ? today : rules.lastTeachingDay;
   const points = subject ? (trend.bySubject[subject.id] ?? []) : trend.overall;
-  const weeks = weeklyRates(model.sessions, view.marks, from, to, { ...(subject ? { subjectId: subject.id } : {}), excused });
+  const weeks = weeklyRates(shown, view.marks, from, to, { ...(subject ? { subjectId: subject.id } : {}), excused });
   const who = subject ? (subject.code || subject.name) : 'overall';
 
   const bunty = past
@@ -233,8 +239,8 @@ function SemesterView({
   const [barMode, setBarMode] = useState<'week' | 'month'>('week');
   const buntyPlan = useBuntyPlan(model, view, today);
   const pairs = useMemo(
-    () => youVsBunty({ sessions: model.sessions, data: view, plan: buntyPlan, from, to, today, mode: barMode, ...(subject ? { subjectId: subject.id } : {}), excused }),
-    [model.sessions, view, buntyPlan, from, to, today, barMode, subject, excused],
+    () => youVsBunty({ sessions: shown, data: view, plan: buntyPlan, from, to, today, mode: barMode, ...(subject ? { subjectId: subject.id } : {}), excused }),
+    [shown, view, buntyPlan, from, to, today, barMode, subject, excused],
   );
   const needed = !past && pace.reachable && pace.requiredRate !== null && pace.mustAttend > 0 ? pace.requiredRate : null;
 
@@ -351,37 +357,51 @@ function SemesterView({
             <PairBars periods={pairs} minimum={minimum} mode={barMode} />
           </ChartCard>
 
-          {!subject && (
-            <ChartCard i={8} title="Every subject" legend={<p className="text-[11px] text-mute">Bar = where you are · <span className="font-bold text-[#c2410c]">orange tick</span> = where Bunty wants you · tap a subject for its graph</p>}>
-              <SubjectBars
-                onPick={setSubjectId}
-                subjects={view.subjects.map((s) => {
-                  const inp = model.inputs[s.id]!;
-                  const min = subjectMin(view, s);
-                  const target = idealFor(setting, min);
-                  const p = paceFor(inp, target);
-                  const sum = summarise(inp);
-                  return {
-                    id: s.id,
-                    name: s.name,
-                    color: s.color,
-                    percent: sum.percent,
-                    minimum: min,
-                    ideal: target,
-                    note: past
-                      ? `Finished at ${floorPct(sum.percent)} · ${inp.attended} of ${inp.held} classes`
-                      : s.relaxed
-                        ? `😎 Chill prof: attendance not checked${s.relaxedInOverall ? '' : ' · not in overall'}`
-                        : !p.reachable
+          {!subject && (() => {
+            const row = (s: (typeof view.subjects)[number]) => {
+              const inp = model.inputs[s.id]!;
+              const min = subjectMin(view, s);
+              const target = s.relaxed ? lenientAim(s) : idealFor(setting, min);
+              const p = paceFor(inp, target);
+              const sum = summarise(inp);
+              const over = isEnded(s, today);
+              return {
+                id: s.id,
+                name: over ? `🔒 ${s.name}` : s.name,
+                color: s.color,
+                percent: sum.percent,
+                minimum: min,
+                ideal: target,
+                note: past
+                  ? `Finished at ${floorPct(sum.percent)} · ${inp.attended} of ${inp.held} classes`
+                  : over
+                    ? `🏁 Classes over · final ${floorPct(sum.percent)} · ${inp.attended} of ${inp.held} classes`
+                    : s.relaxed && target === 0
+                      ? '😎 Whenever you like · Bunty never nags'
+                      : !p.reachable
                         ? `${target}% is out of reach now · best ${floorPct(projectFinal(inp, 100))}`
                         : p.mustAttend === 0
                           ? `${target}% locked in · ${sum.safeSkips} safe bunks`
                           : `Go to ${Math.ceil(p.requiredRate ?? 0)}% of what's left to finish at ${target}%`,
-                  };
-                })}
-              />
-            </ChartCard>
-          )}
+              };
+            };
+            const main = view.subjects.filter((s) => !s.relaxed);
+            const lenient = view.subjects.filter((s) => s.relaxed);
+            return (
+              <>
+                {main.length > 0 && (
+                  <ChartCard i={8} title="Every subject" legend={<p className="text-[11px] text-mute">Bar = where you are · <span className="font-bold text-[#c2410c]">orange tick</span> = where Bunty wants you · tap a subject for its graph</p>}>
+                    <SubjectBars onPick={setSubjectId} subjects={main.map(row)} />
+                  </ChartCard>
+                )}
+                {lenient.length > 0 && (
+                  <ChartCard i={9} title="😎 Lenient profs" legend={<p className="text-[11px] text-mute">On their own: not in your overall %. The tick is your own aim for each.</p>}>
+                    <SubjectBars onPick={setSubjectId} subjects={lenient.map(row)} />
+                  </ChartCard>
+                )}
+              </>
+            );
+          })()}
         </>
     </>
   );

@@ -79,3 +79,7 @@ The founder: "Does Bunty ask me to set a reminder time? … the website knows wh
 - **Rejected:** a separate reminder per class (the founder asked for one calm plan, not hourly pings); computing the first class on the bot (it has the feed's class times, but the rule lives in core so both agree).
 - **The connection never expires; the plan does.** The bot holds what the app last sent: the next 7 days and upcoming trips, refreshed every time KYA KARU is opened. A day before that runs out, Bunty sends once "📲 KYA KARU ek baar khol de… Connection chalu rahega." Reconnecting is never needed; only `/stop` or Disconnect ends it.
 - **Feed end date:** the feed carries `until` (the last date it covers), because days with no classes aren't listed. A missed night send (bot off) is sent the next morning instead, once.
+
+## Note, 2026-12-21: class changes reach the bot by themselves
+
+Swaps, teacher leaves and finished subjects ([ADR 0057](0057-real-college-life-class-changes.md)) change the class list that the 7-day feed is built from, so the morning plan and the mark buttons show the right classes with no bot change. Typed lines like "Sharma sir 2 hafte chhutti pe" are understood by the same phrases when the app next opens.

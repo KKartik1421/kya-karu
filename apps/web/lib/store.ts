@@ -74,10 +74,20 @@ export interface Subject {
   readonly target?: number;
   /** "Starting mid-semester": numbers from the college portal. */
   readonly baseline?: { readonly attended: number; readonly held: number; readonly asOf: IsoDate };
-  /** Lenient professor: attendance isn't checked (ADR 0024). Bunty won't warn; the % is still shown. */
+  /**
+   * Lenient professor (ADR 0024, reworked by ADR 0057): a subject on its own. Never in the overall %,
+   * planned only to the student's own aim for it (`relaxedTarget`).
+   */
   readonly relaxed?: boolean;
-  /** For a relaxed subject: count it in the overall % anyway. Default: left out. */
+  /** Old setting (ADR 0024), no longer used: lenient subjects are always kept out of the overall. */
   readonly relaxedInOverall?: boolean;
+  /** Lenient subject only: how much of it the student wants to attend (%). 0 or unset: whenever they like, Bunty never nags. */
+  readonly relaxedTarget?: number;
+  /**
+   * The syllabus is done (ADR 0057): the last day this subject had classes. Nothing after it counts,
+   * and its % is final.
+   */
+  readonly endedOn?: IsoDate;
 }
 
 export interface ClassSlot extends TimetableSlot {
@@ -99,6 +109,19 @@ export interface StoredEntry extends CalendarEntry {
   readonly papers?: readonly ExamPaper[];
   /** How many papers, when only a rough guess or a start–end range is known (ADR 0049). */
   readonly paperCount?: number;
+}
+
+/**
+ * A teacher away for some days (ADR 0057): their subjects' classes don't happen and don't count,
+ * like a holiday for just those subjects.
+ */
+export interface TeacherLeave {
+  readonly id: string;
+  readonly subjectIds: readonly string[];
+  /** The teacher's name, when picked by teacher: "Sharma sir". */
+  readonly teacher?: string;
+  readonly from: IsoDate;
+  readonly to: IsoDate;
 }
 
 /** One class outside the timetable: a single 2-hour DBMS class on a Saturday (ADR 0042). */
@@ -147,6 +170,13 @@ export interface AppData {
   /** Day plans set by talking to Bunty ("sirf third class jaunga"), by date then slot. */
   /** Classes outside the timetable (ADR 0042). Their session key is `date|extra-<id>`. */
   readonly extraClasses?: readonly ExtraClass[];
+  /** Teachers away for some days (ADR 0057). */
+  readonly teacherLeaves?: readonly TeacherLeave[];
+  /**
+   * Swapped classes (ADR 0057): by session key, the subject actually taught in that slot.
+   * "DBMS ki jagah OS hua" → the slot counts for OS, and DBMS doesn't count that day.
+   */
+  readonly swaps?: Readonly<Record<string, string>>;
   /** What Bunty suggested for a class when it was marked, to show "followed / didn't follow" (ADR 0042). */
   readonly advice?: Readonly<Record<string, 'must-go' | 'your-call' | 'can-skip'>>;
   readonly dayPlans?: Readonly<Record<IsoDate, Readonly<Record<string, 'attend' | 'skip'>>>>;

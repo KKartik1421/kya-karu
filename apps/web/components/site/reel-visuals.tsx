@@ -245,8 +245,33 @@ function TgMini() {
   );
 }
 
+/** Real college life (ADR 0057): a swapped slot, a teacher away, a subject locked. */
+function Changes() {
+  return (
+    <div className="w-[88%] space-y-2 text-[12px]">
+      <div className={`${PANEL} flex items-center gap-2 py-2.5`}>
+        <span className="text-base">🔁</span>
+        <span className="flex-1 font-black">
+          <s className="opacity-40">DBMS</s> → OS
+        </span>
+        <span className="rounded-full bg-[#ffd166]/50 px-2 py-0.5 text-[9px] font-black tracking-wider text-[#8a5a00] uppercase">swapped</span>
+      </div>
+      <div className={`${PANEL} flex items-center gap-2 py-2.5 transition-transform duration-500 group-hover:translate-x-1`}>
+        <span className="text-base">👨‍🏫</span>
+        <span className="flex-1 font-black">Sharma sir · 2 weeks</span>
+        <span className="text-[10px] font-bold opacity-50">no class</span>
+      </div>
+      <div className="flex items-center gap-2 rounded-2xl bg-ink p-3 py-2.5 text-white shadow-[0_18px_40px_rgb(11_11_11/0.18)] transition-transform duration-500 group-hover:-translate-x-1">
+        <span className="text-base">🔒</span>
+        <span className="flex-1 font-black">Maths · final 81%</span>
+        <span className="text-[10px] font-bold text-white/60">🏁 over</span>
+      </div>
+    </div>
+  );
+}
+
 export const REEL_VISUALS: Readonly<Record<string, readonly ReactNode[]>> = {
-  bunty: [<Bars key="1" />, <GoSkip key="2" />, <PhotoScan key="3" />, <MiniCalendar key="4" />, <DayPlan key="5" />, <LeaveVerdict key="6" />, <Ticket key="7" />, <Chat key="8" />, <Graph key="9" />, <TgMini key="10" />, <Toast key="11" />],
+  bunty: [<Bars key="1" />, <GoSkip key="2" />, <PhotoScan key="3" />, <MiniCalendar key="4" />, <DayPlan key="5" />, <Changes key="5b" />, <LeaveVerdict key="6" />, <Ticket key="7" />, <Chat key="8" />, <Graph key="9" />, <TgMini key="10" />, <Toast key="11" />],
 };
 
 /** For a highlight with no illustration yet: the icon, big, on a soft glass disc. */
@@ -260,7 +285,7 @@ export function GenericVisual({ icon }: { icon: string }) {
 
 /** Card icons per guide, in the order of their `highlights`. */
 export const GUIDE_ICONS: Readonly<Record<string, readonly string[]>> = {
-  bunty: ['🎯', '🚦', '📸', '🗓️', '🧠', '🏠', '🚆', '🎙️', '📈', '✈️', '🧩'],
+  bunty: ['🎯', '🚦', '📸', '🗓️', '🧠', '🔁', '🏠', '🚆', '🎙️', '📈', '✈️', '🧩'],
   gilli: ['💰', '🧾', '📉', '🎓'],
   gajju: ['📚', '🗓️', '⏱️', '📝'],
   cheeku: ['💼', '🏆', '📝', '🧠', '🎓', '📄'],

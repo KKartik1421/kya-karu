@@ -4,6 +4,38 @@ A dated, newest-first journal of what was built, decided and learned. Short entr
 
 ---
 
+## 2026-12-21: Cleaner squad button, Ask Sheru card fix, Back that steps up, a Home button
+
+- **Why:** founder review of the squad dock and the app: the stacked faces looked messy; the "Confused? Ask Sheru" card's text spilled out; Back rewound every page visited; no direct way back to the homepage.
+- **Decided:** [ADR 0059](decisions/0059-back-steps-up-and-home-button.md) (Back steps up a level; a Home pill on every app screen).
+- **Built:** the rail's squad button is now one round Sheru face with a count badge, the same size as the Login and Open-the-app circles (the dock still fans out from it). The app sidebar no longer squashes its items when it's taller than the screen (that had pressed the Ask Sheru card to 32 px). `lib/app-nav.ts` + `AppHistory` (levels, push / replace / back); login and the welcome questions replace themselves; `HomePill` in the shared page header and on Today.
+- **Checked in the browser (navigation only; the founder's plan untouched):** homepage → dock → Bunty → Edit setup → Dates & target, then the browser's Back twice: Bunty's main page, then the homepage. Graph → ← Back → Bunty; Home → homepage, both stepping back rather than adding pages. The Ask Sheru card is 82 px with the text inside. The dock opens from the new button with no frames over 50 ms.
+- **Tests:** core 284, web 148, bot 4; production build passes. Nothing is committed.
+
+## 2026-12-21: The squad dock in the side menu
+
+- **Why:** the founder asked what the side menu should hold, and suggested every mascot's picture so students pick who to jump into.
+- **Decided:** [ADR 0058](decisions/0058-squad-dock.md): keep the section dots and add a compact stack of faces that fans out into a dock.
+- **Built:** `GuideAvatar` (face cropped from the guide's art, or emoji on their colour), `SquadDock` in the website rail (stack → dock with lift-on-hover, green live dot, a peek card that plays the guide's clip), the same faces in the phone menu and the app's side menu, face crops for Sheru and Bunty in `lib/mascots.ts`.
+- **Checked in the browser:** the dock opens on hover; Sheru → /ask, Bunty → /attendance, the other five → their about pages; Bunty's peek plays his clip; the rail fits a 768 px screen (575 px tall); the app sidebar shows Bunty's face with the live dot; no console errors.
+- **Fixed along the way:** the rail first grew to 621 px (stack made smaller); on phones the full-screen menu overflowed the screen top (now scrolls, with room above the menu button).
+- **Tests:** core 284, web 145, bot 4; production build passes. Nothing is committed.
+
+## 2026-12-21: Real college life (classes over, teacher on leave, swaps), lenient profs on their own, cards that open
+
+- **Why:** the founder: a subject's syllabus can end a month or two early; a teacher can go on leave for two weeks; two teachers can swap classes, or one take another's. Plus: a lenient-prof subject must be "a different entity altogether" with its own %, and every "what Bunty can do" card on the homepage should open smoothly and list everything that part does. Then update the homepage, Bunty's about page, the bot and extension, and check everything for bugs.
+- **Decided:** [ADR 0057](decisions/0057-real-college-life-class-changes.md). Each change lives where the student already is (subject sheet, Holidays & exams, Today), and all three change the class list itself, so every screen, the plan, graphs, report, Telegram and the extension follow without extra code.
+- **Built:**
+  - **🏁 Classes over** in the subject sheet: last class day, a live "🔒 Final: X%" preview (red if below target), a badge everywhere, a warning from Bunty if it ended below target.
+  - **👨‍🏫 Teacher on leave**, a new tab in Holidays & exams: pick the teacher (or subjects), dates or 1 week / 2 weeks / 1 month, and a live "N classes won't count". Today shows a note on those days; marking "No class" asks whether the teacher is away longer and opens the form filled in (`?teacher=&from=`).
+  - **🔁 Swap** button on every class in Today: pick what was actually taught, then Bunty offers the other half of the swap the same day; "↩ timetable wala" undoes.
+  - **Chat:** "OS ka syllabus khatam", "Sharma sir 2 hafte chhutti pe hain", "aaj DBMS ki jagah OS hua" (English, Hinglish, Hindi), each with Undo. Works on Telegram too.
+  - **😎 Lenient profs:** always out of the overall; own aim chips (Jab mann ho / 25 / 40 / 50 / 60 / 75) in the subject sheet and a −/+ stepper in Dates & target → Target; listed apart in Today's table and the graph.
+  - **Homepage:** every card in Bunty's reel opens into a panel that grows out of the card, lists the whole feature set (registry `Feature.details`), and shrinks back on close (Esc, × or tap outside). A 12th card, "Real college life", with a new visual; four new rows in "Not your average calendar app"; Bunty's about page has "Class swapped" and "Syllabus over early" in his day and the new phrases.
+- **Checked in the browser** (on generated sample data in an empty browser, cleared afterwards): swap both ways and undo; "No class" → teacher question → pre-filled form → save → Maths gone from Tuesday with the note; Classes over → "🔒 final 65%" and Bunty's warning; lenient aim 40% → 45% saved; the overall dropped from 82% (97/117) to 81% (90/110) with DBMS Lab out; all three chat phrases; the card panel on desktop and phone; Bunty's about page; no console errors.
+- **Bugs found and fixed:** (1) the graph and the semester report still counted lenient subjects in the overall line; now the same rule as everywhere else, with a test. (2) The card panel's grow animation was cancelled by a second, empty animation (React runs the opening twice in development); the first run's animations are now cleared, and closing mid-open shrinks from where the panel is instead of jumping. (3) A subject's own minimum and target were thrown away when it was made lenient; they're now kept, so switching lenient off brings them back.
+- **Tests:** core 284, web 145, bot 4; typecheck and production build pass. Nothing is committed.
+
 ## 2026-12-20: Login / Sign up, email check, Telegram ready for a real bot
 
 - **Pre-commit bug check:** two fixes. (1) The app leaves class-free days (weekends, holidays) out of Bunty's feed, so the "open KYA KARU" nudge would have fired early, judging the plan's end by the last class day; the feed now carries its real end date (`until`). (2) With the plan set to "the night before", a night when the bot was off meant no plan at all; it's now sent the next morning instead (once). Everything else checked: typecheck, all tests, production build, every page loads, no secrets or personal emails in the commit.

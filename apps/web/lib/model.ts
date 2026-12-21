@@ -11,6 +11,7 @@ import {
   type PlannedSession,
 } from '@kyakaru/core/calendar';
 import {
+  sessionKey,
   attendanceInputs,
   attendanceTrend,
   leaveSessions,
@@ -21,7 +22,7 @@ import {
   type TrendPoint,
 } from '@kyakaru/core/attendance';
 import { addDays } from '@kyakaru/core/calendar';
-import { EMPTY_DATA, type AppData, type PastSemester, type Subject } from './store';
+import { EMPTY_DATA, type AppData, type PastSemester, type Subject, type TeacherLeave } from './store';
 
 /** Today's date on this device, as YYYY-MM-DD (local time, not UTC). */
 export function localToday(): IsoDate {
@@ -49,29 +50,83 @@ export function allEntries(data: AppData): CalendarEntry[] {
   return [...nationalHolidayEntries(semesterYears(data), data.holidayOverrides), ...data.entries];
 }
 
-/** What the college requires for this subject. */
+/** What the college requires for this subject. A lenient professor checks nothing, so it's the student's own aim (ADR 0057). */
 export function subjectMin(data: AppData, subject: Subject): number {
+  if (subject.relaxed) return lenientAim(subject);
   return subject.minPercent ?? data.semester?.minPercent ?? 75;
+}
+
+/** A lenient subject's own aim (ADR 0057): 0 means "whenever I like", and Bunty never nags. */
+export function lenientAim(subject: Subject): number {
+  return subject.relaxedTarget ?? 0;
 }
 
 /** What the student plans to for this subject (ADR 0021): a target set on the subject, their overall target, or the college minimum. */
 export function subjectTarget(data: AppData, subject: Subject): number {
+  if (subject.relaxed) return lenientAim(subject);
   return subject.target ?? targetPercent(data.ideal, subjectMin(data, subject));
 }
 
-/** Per-subject rules for core: the student's target as the line, plus any mid-semester baseline. */
+/**
+ * Per-subject rules for core: the student's target as the line, plus any mid-semester baseline.
+ * A lenient subject with an aim is planned to that aim; with none, it's never a problem (ADR 0057).
+ */
 export function subjectRules(data: AppData) {
   return data.subjects.map((s) => ({
     subjectId: s.id,
     minPercent: subjectTarget(data, s),
     ...(s.baseline ? { baseline: s.baseline } : {}),
-    ...(s.relaxed ? { relaxed: true } : {}),
+    ...(s.relaxed && lenientAim(s) === 0 ? { relaxed: true } : {}),
   }));
 }
 
-/** Subjects that count toward the overall %: lenient-professor subjects are left out unless the student says otherwise. */
+/** Subjects that count toward the overall %: a lenient professor's subject is always its own thing (ADR 0057). */
 export function countsInOverall(s: Subject): boolean {
-  return !s.relaxed || s.relaxedInOverall === true;
+  return !s.relaxed;
+}
+
+/** Classes over (ADR 0057): the syllabus is done, so this subject's numbers are final. */
+export function isEnded(s: Subject | undefined, today: IsoDate): boolean {
+  return !!s?.endedOn && s.endedOn <= today;
+}
+
+/** The teacher leaves that cover a subject on a date (ADR 0057). */
+export function teacherLeaveOn(data: AppData, subjectId: string, date: IsoDate): TeacherLeave | undefined {
+  return (data.teacherLeaves ?? []).find((l) => l.from <= date && date <= l.to && l.subjectIds.includes(subjectId));
+}
+
+/** Every teacher leave touching a date, for the day view's note. */
+export function teacherLeavesOn(data: AppData, date: IsoDate): TeacherLeave[] {
+  return (data.teacherLeaves ?? []).filter((l) => l.from <= date && date <= l.to);
+}
+
+/**
+ * The student's changes to single classes (ADR 0057), applied to the timetable's classes:
+ * a swapped slot counts for the subject actually taught; a subject's classes stop after its
+ * syllabus ended; a teacher's classes don't happen while they're on leave.
+ */
+export function withClassChanges(sessions: PlannedSession[], data: AppData): PlannedSession[] {
+  const swaps = data.swaps ?? {};
+  const ids = new Set(data.subjects.map((s) => s.id));
+  const ended = new Map(data.subjects.filter((s) => s.endedOn).map((s) => [s.id, s.endedOn!]));
+  const leaves = data.teacherLeaves ?? [];
+  if (Object.keys(swaps).length === 0 && ended.size === 0 && leaves.length === 0) return sessions;
+  return sessions.flatMap((s) => {
+    const taught = swaps[sessionKey(s.date, s.slotId)];
+    const subjectId = taught && ids.has(taught) ? taught : s.subjectId;
+    const end = ended.get(subjectId);
+    if (end && s.date > end) return [];
+    if (leaves.some((l) => l.from <= s.date && s.date <= l.to && l.subjectIds.includes(subjectId))) return [];
+    return [subjectId === s.subjectId ? s : { ...s, subjectId }];
+  });
+}
+
+/** The subject the timetable has in a slot, before any swap: for "OS, instead of DBMS". */
+export function swappedFrom(data: AppData, s: PlannedSession): string | undefined {
+  const key = sessionKey(s.date, s.slotId);
+  if (!data.swaps?.[key]) return undefined;
+  const slot = data.slots.find((x) => x.id === s.slotId);
+  return slot && slot.subjectId !== s.subjectId ? slot.subjectId : undefined;
 }
 
 /** The per-subject numbers that make up the overall %. */
@@ -120,7 +175,7 @@ export function buildModel(data: AppData, today: IsoDate): AttendanceModel {
   if (!rules || data.subjects.length === 0 || data.slots.length === 0) {
     return { ready: false, rules, entries, sessions: [], inputs: {}, overall: null, planned: [], planInputs: {}, planOverall: null };
   }
-  const sessions = withExtraClasses(generateSessions(rules, entries, data.slots), data);
+  const sessions = withClassChanges(withExtraClasses(generateSessions(rules, entries, data.slots), data), data);
   const inputs = attendanceInputs(
     sessions,
     data.marks,
@@ -187,7 +242,8 @@ function summariseData(data: AppData, asOf: IsoDate): { attended: number; held: 
   const model = buildModel(data, asOf);
   if (!model.ready) return { attended: 0, held: 0, points: [] };
   const rules = data.subjects.map((s) => ({ subjectId: s.id, minPercent: subjectMin(data, s), ...(s.baseline ? { baseline: s.baseline } : {}) }));
-  const trend = attendanceTrend(model.sessions, data.marks, rules, asOf, data.semester?.excused ?? 'excluded');
+  const counted = new Set(data.subjects.filter(countsInOverall).map((s) => s.id));
+  const trend = attendanceTrend(model.sessions.filter((s) => counted.has(s.subjectId)), data.marks, rules, asOf, data.semester?.excused ?? 'excluded');
   const totals = overallInput(overallSubjectInputs(data, model.inputs), data.semester?.minPercent ?? 75);
   return { attended: totals.attended, held: totals.held, points: [...trend.overall] };
 }

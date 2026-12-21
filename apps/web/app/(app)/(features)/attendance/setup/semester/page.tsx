@@ -105,7 +105,7 @@ function SemesterForm({
   );
   const showDates = !initial || tab === 'dates';
   const showTarget = !initial || tab === 'target';
-  const [subTargets, setSubTargets] = useState<Record<string, { min: number | null; target: number | null }>>(() =>
+  const [subTargets, setSubTargets] = useState<Record<string, { min: number | null; target: number | null; aim?: number }>>(() =>
     Object.fromEntries(subjects.map((x) => [x.id, { min: x.minPercent ?? null, target: x.target ?? null }])),
   );
   const subsOk = Object.values(subTargets).every((v) => [v.min, v.target].every((n) => n === null || (Number.isInteger(n) && n >= 1 && n <= 100)));
@@ -196,6 +196,7 @@ function SemesterForm({
       subjects: d.subjects.map((x) => {
         const v = subTargets[x.id];
         if (!v) return x;
+        if (x.relaxed) return v.aim !== undefined ? { ...x, relaxedTarget: v.aim } : x;
         const { minPercent: _m, target: _t, ...base } = x;
         return { ...base, ...(v.min !== null ? { minPercent: v.min } : {}), ...(v.target !== null ? { target: v.target } : {}) };
       }),

@@ -28,7 +28,6 @@ export const metadata: Metadata = {
 export default function SitePage() {
   const features = visibleFeatures();
   const live = features.filter(isOpenable);
-  const guides = features.map((f) => ({ emoji: f.guide.emoji, name: f.guide.name }));
   const phases = [...new Set(features.map((f) => f.phase))].sort((a, b) => a - b);
   const cards: SquadCard[] = [
     {
@@ -66,7 +65,7 @@ export default function SitePage() {
       <SiteIntro />
       <SiteMotion />
       <SiteFx />
-      <SiteMenu squad={[{ emoji: SHERU.emoji, name: SHERU.name }, ...guides]} />
+      <SiteMenu />
       {/* soft vignette, like design 1 */}
       <div aria-hidden className="pointer-events-none fixed inset-0 z-[59] shadow-[inset_0_0_220px_rgb(60_52_44/0.22)]" />
 
@@ -83,7 +82,7 @@ export default function SitePage() {
       {live[0] && (
         <FeatureReel
           initial={live[0].guide.id}
-          guides={features.map((f) => ({ id: f.guide.id, name: f.guide.name, emoji: f.guide.emoji, highlights: f.highlights, live: isOpenable(f), phase: f.phase }))}
+          guides={features.map((f) => ({ id: f.guide.id, name: f.guide.name, emoji: f.guide.emoji, highlights: f.highlights, ...(f.details ? { details: f.details } : {}), href: f.route, live: isOpenable(f), phase: f.phase }))}
         />
       )}
 
@@ -484,6 +483,10 @@ const COMPARE: [string, boolean][] = [
   ['Texts your day’s plan on Telegram, at the time you pick', false],
   ['Mark a class in 3 taps from Telegram', false],
   ['Warns you the moment you bunk a must-go class', false],
+  ['Syllabus over early? Freezes that subject’s % as final', false],
+  ['Teacher on leave for 2 weeks: drops just their classes', false],
+  ['Teachers swapped slots: counts the class actually taught', false],
+  ['A lenient prof’s subject kept apart, with your own aim', false],
   ['Pops up in your browser, even with the app closed', false],
   ['Asks if last year’s local holiday is on again', false],
   ['Plans your study hours and runs focus mode', false],

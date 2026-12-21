@@ -50,6 +50,12 @@ export type Intent =
   /** `only`: everything not mentioned gets the opposite choice ("sirf third class jaunga"). */
   | { readonly kind: 'plan'; readonly date: IsoDate; readonly parts: readonly PlanPart[]; readonly only: boolean }
   | { readonly kind: 'calendar'; readonly from: IsoDate; readonly to: IsoDate; readonly entry: CalendarKind }
+  /** "OS ka syllabus khatam": the subject's classes are over from this date (ADR 0057). */
+  | { readonly kind: 'ended'; readonly subjectIds: readonly string[]; readonly date: IsoDate }
+  /** "Sharma sir 2 hafte chhutti pe hain": their subjects' classes don't happen (ADR 0057). */
+  | { readonly kind: 'teacher-leave'; readonly subjectIds: readonly string[]; readonly from: IsoDate; readonly to: IsoDate }
+  /** "aaj DBMS ki jagah OS hua": that slot counts for another subject (ADR 0057). */
+  | { readonly kind: 'swap'; readonly date: IsoDate; readonly from: string; readonly to: string }
   | {
       readonly kind: 'ask';
       readonly topic: AskTopic;
@@ -97,6 +103,8 @@ const DEVANAGARI_WORDS: Record<string, string> = {
   पांचवी: 'paanchvi', पाँचवी: 'paanchvi', पांचवीं: 'paanchvi', पाँचवीं: 'paanchvi', आखिरी: 'aakhri', आख़िरी: 'aakhri', अंतिम: 'aakhri',
   लास्ट: 'last', फर्स्ट: 'first', सेकंड: 'second', सेकेंड: 'second', थर्ड: 'third', फोर्थ: 'fourth',
   एक: 'ek', दो: 'do', तीन: 'teen', चार: 'chaar',
+  की: 'ki', का: 'ka', जगह: 'jagah', जग़ह: 'jagah', बदले: 'badle', बजाय: 'bajaye', सिलेबस: 'syllabus', कोर्स: 'course', पोर्शन: 'portion',
+  खत्म: 'khatam', ख़त्म: 'khatam', खतम: 'khatam', हफ्ते: 'hafte', हफ़्ते: 'hafte', हफ्ता: 'hafta', हफ़्ता: 'hafta', महीना: 'mahina', महीने: 'mahine',
   बाकी: 'baaki', बाक़ी: 'baaki', बची: 'bache', बचे: 'bache', बचा: 'bache',
   बीमार: 'bimaar', बुखार: 'bukhar', तबीयत: 'tabiyat', ख़राब: 'kharab', खराब: 'kharab',
   था: 'tha', थी: 'tha', थे: 'tha', है: 'hai', हैं: 'hai', होगी: 'hoga', होगा: 'hoga', होंगे: 'hoga', हो: 'ho',
@@ -566,6 +574,10 @@ export function understand(text: string, ctx: PhraseContext): Intent {
   const dates = findDates(t, ctx.today, past);
   const rel = relativeDay(t, ctx.today, past);
 
+  // Changes to a subject's classes (ADR 0057), before holidays: "chutti pe" is about a teacher here.
+  const special = classChange(t, ctx, dates, rel, past);
+  if (special) return special;
+
   // Calendar: holidays, vacations, exams on a date or range.
   const holidayWord = /\b(chutti|holiday|college band|college closed|band rahega|band hai|band tha|off hai|off rahega|off tha)\b/.test(t) && !/\b(chutti|leave) (li|le li|liya|le|lu)\b/.test(t);
   const vacationWord = /\b(vacation|break|vacations)\b/.test(t) && !/\blunch break\b/.test(t);
@@ -632,6 +644,73 @@ export function understand(text: string, ctx: PhraseContext): Intent {
   const ids = findSubjects(t, ctx.subjects);
   if (ids.length && t.split(' ').length <= 3) return { kind: 'ask', topic: 'subject', subjectIds: ids };
   return { kind: 'unknown' };
+}
+
+// ---------------------------------------------------------------------------
+// Classes over, teacher on leave, class swaps (ADR 0057)
+// ---------------------------------------------------------------------------
+
+const UNITS: Record<string, number> = { din: 1, day: 1, days: 1, hafte: 7, hafta: 7, week: 7, weeks: 7, mahina: 30, mahine: 30, month: 30, months: 30 };
+const NUM: Record<string, number> = { ...COUNTS, paanch: 5, five: 5, das: 10, ten: 10, aath: 8, saat: 7, chhe: 6, '5': 5, '6': 6, '7': 7, '8': 8, '9': 9, '10': 10, '14': 14, '15': 15, '20': 20, '30': 30 };
+
+/** Subjects a teacher teaches, when the sentence names the teacher: "sharma teacher …". */
+function subjectsOfTeacher(t: string, subjects: readonly PhraseSubject[]): string[] {
+  const titles = /^(teacher|sir|mam|maam|madam|dr|prof|professor|mr|mrs|ms|miss|ji)$/;
+  return subjects
+    .filter((s) => {
+      if (!s.teacher) return false;
+      const words = normaliseLatin(s.teacher).split(' ').filter((w) => w.length >= 3 && !titles.test(w));
+      return words.some((w) => new RegExp(`\\b${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(t));
+    })
+    .map((s) => s.id);
+}
+
+function classChange(t: string, ctx: PhraseContext, dates: DateHit | null, rel: IsoDate | null, past: boolean): Intent | null {
+  // Swap: "DBMS ki jagah OS hua", "OS instead of DBMS".
+  const swap = /\b(ki jagah|ke jagah|ki jaga|ke badle|ki badle|ke bajaye|instead of|in place of)\b/.exec(t);
+  if (swap) {
+    const left = findSubjects(t.slice(0, swap.index), ctx.subjects);
+    const right = findSubjects(t.slice(swap.index + swap[0].length), ctx.subjects);
+    if (left.length && right.length && left.at(-1) !== right[0]) {
+      const english = /instead|in place/.test(swap[1]!);
+      const date = dates?.from ?? rel ?? ctx.today;
+      return { kind: 'swap', date, from: english ? right[0]! : left.at(-1)!, to: english ? left.at(-1)! : right[0]! };
+    }
+  }
+
+  // Classes over: "OS ka syllabus khatam", "DBMS ki classes khatam ho gayi", "maths course complete".
+  const over = /\b(khatam|complete|completed|over|finish|finished|done|pura|poora)\b/.test(t);
+  // "DBMS ki class khatam" with no day named means the subject, not today's class.
+  const course = /\b(syllabus|course|portion|padhai|padhana)\b/.test(t) || /\b(saari class|sab class|no more class|ab class nahi|ab koi class nahi)\b/.test(t) || (/\bclass (khatam|over|finished|complete)\b/.test(t) && !dates && !rel);
+  if (over && course && !/\?/.test(t)) {
+    const ids = findSubjects(t, ctx.subjects);
+    if (ids.length) return { kind: 'ended', subjectIds: ids, date: dates?.from ?? rel ?? ctx.today };
+  }
+
+  // Teacher on leave: "Sharma sir 2 hafte chhutti pe hain", "DBMS sir 15 tak nahi aayenge".
+  const awayWords = /\b(chutti|leave|chhutti)\b\s*(pe|par|on|mein)\b|\bon leave\b|\b(nahi aayenge|nahi aaenge|nahi aayegi|nahi aaegi|nahi aaengi|wont come|won t come|not coming|away|bahar gaye|bahar hai|bahar hain)\b/.test(t);
+  const span = /\b(\d{1,2}|ek|do|teen|chaar|paanch|das|one|two|three|four|five|ten|saat|aath|chhe)\s*(din|days?|hafte|hafta|weeks?|mahina|mahine|months?)\b/.exec(t);
+  const until = dates && (dates.to !== dates.from || /\b(tak|till|until)\b/.test(t));
+  if (awayWords && (span || until) && !/\?/.test(t)) {
+    const byTeacher = subjectsOfTeacher(t, ctx.subjects);
+    const ids = byTeacher.length ? byTeacher : /\bteacher\b/.test(t) ? findSubjects(t, ctx.subjects) : [];
+    if (ids.length) {
+      let from = rel ?? ctx.today;
+      let to: IsoDate;
+      if (dates && dates.to !== dates.from) {
+        from = dates.from;
+        to = dates.to;
+      } else if (until && dates) {
+        to = dates.from;
+      } else {
+        const n = NUM[span![1]!] ?? 1;
+        to = addDays(from, n * (UNITS[span![2]!] ?? 1) - 1);
+      }
+      if (compareDates(to, from) >= 0) return { kind: 'teacher-leave', subjectIds: ids, from, to };
+    }
+  }
+  void past;
+  return null;
 }
 
 // ---------------------------------------------------------------------------

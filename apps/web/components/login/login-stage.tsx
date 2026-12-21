@@ -171,7 +171,7 @@ export function LoginStage() {
     const c = openRef.current;
     const leave = () => {
       setPhase('leaving');
-      later(() => router.push(where()), LEAVE_FADE_MS + 50);
+      later(() => router.replace(where()), LEAVE_FADE_MS + 50);
     };
     if (!c || mode === 'lite' || mode === 'still') {
       later(leave, mode === 'still' ? 150 : 500);
@@ -234,7 +234,7 @@ export function LoginStage() {
     if (phase === 'curtain') setPhase('stage');
     if (phase === 'opening') {
       setPhase('leaving');
-      later(() => router.push(where()), 500);
+      later(() => router.replace(where()), 500);
     }
   };
 
@@ -360,7 +360,7 @@ export function LoginStage() {
               <Reaction error={error} loading={phase === 'loading'} creating={creating} />
               {welcome?.isNew && (phase === 'done' || phase === 'opening') && <Confetti />}
               {signedInAlready ? (
-                <SignedIn name={name} email={account.email} onOpen={() => router.push(where())} onOut={() => signOut()} />
+                <SignedIn name={name} email={account.email} onOpen={() => router.replace(where())} onOut={() => signOut()} />
               ) : (
                 <AuthSteps
                   compact={shape === 'p'}

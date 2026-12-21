@@ -337,7 +337,7 @@ function Finish({ name, en, edit, answered, setUp, onBack }: { name: string; en:
             </span>
           ))}
         </div>
-        <button type="button" onClick={() => router.push(next)} className="mt-8 h-14 w-full rounded-full bg-indigo text-sm font-black tracking-[.16em] text-white uppercase shadow-[0_14px_34px_rgb(91_61_245/0.4)] transition-transform hover:-translate-y-0.5 active:scale-[.98] [font-stretch:115%]">
+        <button type="button" onClick={() => router.replace(next)} className="mt-8 h-14 w-full rounded-full bg-indigo text-sm font-black tracking-[.16em] text-white uppercase shadow-[0_14px_34px_rgb(91_61_245/0.4)] transition-transform hover:-translate-y-0.5 active:scale-[.98] [font-stretch:115%]">
           {cta}
         </button>
         <button type="button" onClick={onBack} className="mt-3 text-xs font-bold tracking-[.15em] text-mute uppercase hover:text-ink">

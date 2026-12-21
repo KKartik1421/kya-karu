@@ -274,6 +274,15 @@ Agent design: [`docs/agents/bunty.md`](../agents/bunty.md) and [`docs/agents/tim
 
 **Later: two-way connection.** Reading the student's own Google Calendar (e.g. to import events or avoid clashes) needs Google's sensitive-scope verification (it can take weeks; until then only 100 users can connect). Planned once the app has real users and a privacy policy, with its own ADR.
 
+### 4.10b Real college life: classes over, teacher on leave, swaps
+*Added 2026-12-21 ([ADR 0057](../decisions/0057-real-college-life-class-changes.md)).*
+
+- **🏁 Classes over** (subject sheet): the syllabus ended early. Pick the last class day; the record so far becomes final ("🔒 Classes over · final 65%") and Bunty stops planning it. Switch it off to undo.
+- **👨‍🏫 Teacher on leave** (Holidays & exams → Teacher on leave): pick the teacher or subjects and the days (or 1 week / 2 weeks / 1 month). Only their classes drop out; everything else stays. Marking "No class" on Today asks whether the teacher is away longer.
+- **🔁 Swapped class** (Today, the 🔁 button on a class): pick the subject actually taught; Bunty offers to swap the other one back. A teacher taking two classes is two swaps.
+- **😎 Lenient prof** (subject sheet, and Dates & target → Target): the subject is on its own, never in the overall or a group, with the student's own aim (Jab mann ho / 25–75% / any number).
+- All of it can be said to Bunty, and all of it changes the class list itself, so Today, the plan, graphs, the semester report, Telegram and the extension follow at once.
+
 ### 4.11 Bunty on Telegram
 *Added 2026-12-20 ([ADR 0056](../decisions/0056-bunty-on-telegram.md)).*
 
@@ -285,7 +294,7 @@ Version 1 data is private to each student. `college`, `course`, `year` are store
 
 ```
 Student (college, course, year, state) ─┬─ Semester ─┬─ AttendanceRule (min %, scope: subject | overall | both, reserve skips)
-         │            ├─ Subject (name, code, type, minPercent?)
+         │            ├─ Subject (name, code, type, minPercent?, relaxed?, relaxedTarget?, endedOn?)
          │            ├─ TimetableSlot (weekday, start, end, subjectId, room, weight, validFrom, validTo)
          │            ├─ CalendarRules (weeklyOffs: Sunday + Saturday rule, semesterStart, lastTeachingDay)
          │            ├─ CalendarEntry (from, to, kind: holiday | exam-period | vacation | working-day,
@@ -293,6 +302,8 @@ Student (college, course, year, state) ─┬─ Semester ─┬─ AttendanceRu
          │            ├─ CalendarFeed (secretToken, createdAt, revokedAt): private Google Calendar link
          │            ├─ ClassSession (date, slotId?, subjectId, status, wentButCancelled, important, note)
          │            ├─ PlannedLeave (from, to, note)
+         │            ├─ TeacherLeave (subjectIds, teacher?, from, to)          (ADR 0057)
+         │            ├─ ClassSwap (classKey → subject actually taught)        (ADR 0057)
          │            ├─ OfficialSnapshot (subjectId, attended, held, asOf)
          │            ├─ ExamSchedule (source: official | senior | past-year, academicYear, semesterRef, uploadedFile)
          │            │     └─ ExamEntry (subjectId?, rawSubjectName, date, startTime, endTime)

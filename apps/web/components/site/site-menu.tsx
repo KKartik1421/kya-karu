@@ -4,13 +4,16 @@
  * The website menu (founder, 2026-12-19): not a top bar. A floating rail at the middle of the
  * left edge, a dot per section that slides its name out on hover and stretches indigo for the
  * section you're on. The top button opens a full-screen menu (design 1). On phones the rail
- * becomes one round button at the bottom left.
+ * becomes one round button at the bottom left. Under the section dots sits the squad dock
+ * (ADR 0058): every guide's face, to jump straight into their part of the app.
  */
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { LoginLink } from '@/components/login/login-link';
 import { useAccount } from '@/lib/account';
+import { GuideAvatar } from '@/components/guide-avatar';
 import { scrollToSection } from './site-motion';
+import { SquadDock, squadDock } from './squad-dock';
 
 export const SECTIONS = [
   { id: 'top', label: 'Sheru' },
@@ -24,8 +27,9 @@ export const SECTIONS = [
   { id: 'roadmap', label: 'Roadmap' },
 ] as const;
 
-export function SiteMenu({ squad }: { squad: readonly { emoji: string; name: string }[] }) {
+export function SiteMenu() {
   const [open, setOpen] = useState(false);
+  const [squad] = useState(squadDock);
   const [active, setActive] = useState<string>('top');
   const account = useAccount();
 
@@ -86,6 +90,9 @@ export function SiteMenu({ squad }: { squad: readonly { emoji: string; name: str
               );
             })}
           </ul>
+          <span aria-hidden className="h-px w-6 bg-ink/15" />
+          <SquadDock />
+          <span aria-hidden className="h-px w-6 bg-ink/15" />
           {account ? (
             <Link
               href="/me"
@@ -125,8 +132,9 @@ export function SiteMenu({ squad }: { squad: readonly { emoji: string; name: str
 
       {/* Full-screen menu */}
       <div
-        className={`fixed inset-0 z-40 flex flex-col justify-center bg-bone/90 px-8 backdrop-blur-xl transition-opacity duration-500 md:pl-32 ${open ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
+        className={`fixed inset-0 z-40 flex flex-col overflow-y-auto overscroll-contain bg-bone/90 px-8 pt-12 pb-28 backdrop-blur-xl transition-opacity duration-500 [justify-content:safe_center] md:pl-32 md:pb-12 ${open ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
         aria-hidden={!open}
+        data-lenis-prevent
       >
         <ul className="space-y-1">
           {SECTIONS.map((s, i) => (
@@ -152,13 +160,28 @@ export function SiteMenu({ squad }: { squad: readonly { emoji: string; name: str
               🔑 Login
             </LoginLink>
           )}
-          <span className="flex gap-1 text-2xl" aria-label="The squad">
+        </div>
+        <div className={`mt-8 transition-all delay-500 duration-700 ${open ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0'}`}>
+          <p className="text-[10px] font-bold tracking-[.3em] text-mute uppercase">The squad · jump in</p>
+          <ul className="mt-3 flex flex-wrap gap-3">
             {squad.map((g, i) => (
-              <span key={g.name} title={g.name} style={{ animationDelay: `${i * 0.2}s` }} className="inline-block animate-bob">
-                {g.emoji}
-              </span>
+              <li key={g.id}>
+                <Link
+                  tabIndex={open ? 0 : -1}
+                  href={g.href}
+                  onClick={() => setOpen(false)}
+                  aria-label={`${g.name}: ${g.role}${g.live ? '' : ` (${g.tag}, coming soon)`}`}
+                  className="group flex flex-col items-center gap-1"
+                >
+                  <span style={{ animationDelay: `${i * 0.2}s` }} className="inline-block animate-bob transition-transform duration-300 group-hover:scale-110">
+                    <GuideAvatar id={g.id} emoji={g.emoji} size={52} dim={!g.live} />
+                  </span>
+                  <span className="text-[11px] font-black">{g.name}</span>
+                  <span className={`text-[8px] font-bold tracking-widest uppercase ${g.live ? 'text-[#16a34a]' : 'text-mute'}`}>{g.tag}</span>
+                </Link>
+              </li>
             ))}
-          </span>
+          </ul>
         </div>
       </div>
     </>

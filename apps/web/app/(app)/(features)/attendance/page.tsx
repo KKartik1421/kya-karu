@@ -21,7 +21,7 @@ import {
 } from '@kyakaru/core/attendance';
 import { BOOKING_RULES, WEEKDAY_NAMES, addDays, bookingPlan, classifyDay, to12h, travelDay, weekdayOf, type IsoDate, type PlannedSession } from '@kyakaru/core/calendar';
 import { BuntySettingsSheet } from '@/components/bunty-settings';
-import { Button } from '@/components/ui';
+import { Button, HomePill } from '@/components/ui';
 import { VERDICT, buntyPrefs, buntySays, reactionLine, worst } from '@/lib/bunty';
 import { buntySay } from '@/lib/bunty-bus';
 import { useBuntyMarked, type BuntyMarked } from '@/lib/bunty-voice';
@@ -32,7 +32,7 @@ import { nextTripBooking, tripName } from '@/lib/trips';
 import { examPrediction } from '@/lib/exams';
 import { guideSurface } from '@/lib/mascots';
 import { answerLocal, localAsks } from '@/lib/local-holidays';
-import { collegeMin, extraSlotId, leaveOn, localToday, planningInputs, useModel, type AttendanceModel } from '@/lib/model';
+import { collegeMin, extraSlotId, isEnded, leaveOn, lenientAim, localToday, planningInputs, swappedFrom, teacherLeavesOn, useModel, type AttendanceModel } from '@/lib/model';
 import { isActiveSlot, newId, updateData, useAppData, useHydrated, type AppData, type BuntyLang, type StoredEntry } from '@/lib/store';
 
 type Mark = Exclude<SessionStatus, 'unmarked'>;
@@ -78,6 +78,7 @@ export default function AttendancePage() {
     <main className="stagger space-y-5">
       <header style={{ '--i': 0 } as React.CSSProperties} className="flex items-center justify-between">
         <div>
+          <HomePill className="mb-3" />
           <p className="text-[10px] font-bold tracking-[.3em] text-mute uppercase">Attendance · with {bunty.name}</p>
           <h1 className="text-[40px] leading-none font-black uppercase [font-stretch:125%]">{date === today ? 'Today' : date < today ? 'Back then' : 'Ahead'}</h1>
         </div>
@@ -307,8 +308,26 @@ function DayView({ date, today, model, data, marked, plan }: { date: IsoDate; to
     const line = reactionLine(r.reaction, r.name, lang);
     buntySay(line, line.tone === 'danger' || line.tone === 'warn' ? { action: { label: lang === 'english' ? 'Undo' : 'Undo kar', run: restore(previous) } } : {});
   };
+  const [swapOpen, setSwapOpen] = useState<string | null>(null);
+  const away = teacherLeavesOn(data, date);
   const setMark = (s: PlannedSession, m: Mark | null) => {
     const reaction = reactionForMark(data, model, s, m, today);
+    // "No class" may mean the teacher is away for longer (ADR 0057): one tap to add it.
+    if (m === 'cancelled' && date <= today && !(data.teacherLeaves ?? []).some((l) => l.to > date && l.subjectIds.includes(s.subjectId))) {
+      const who = subject(s.subjectId);
+      setTimeout(
+        () =>
+          buntySay(
+            {
+              tone: 'ok',
+              title: lang === 'english' ? `${who?.teacher ?? 'Teacher'} away for longer?` : `${who?.teacher ?? 'Sir/Ma’am'} aage bhi nahi aayenge?`,
+              text: lang === 'english' ? 'Tell me the days and I drop their classes from the plan.' : 'Kitne din, bata de. Bunty unki classes plan se hata dega.',
+            },
+            { action: { label: lang === 'english' ? 'Add teacher leave' : 'Haan, add kar', run: () => window.location.assign(`/attendance/setup/calendar?teacher=${s.subjectId}&from=${addDays(date, 1)}`) } },
+          ),
+        900,
+      );
+    }
     const previous = data.marks;
     updateData((d) => {
       const marks = { ...d.marks };
@@ -339,7 +358,8 @@ function DayView({ date, today, model, data, marked, plan }: { date: IsoDate; to
       <section style={{ '--i': 4 } as React.CSSProperties} className="rounded-[24px] bg-indigo/10 p-6 text-center">
         <p className="text-4xl animate-bob">{info.status === 'holiday' ? '🪔' : info.status === 'exam-period' ? '📝' : info.status === 'outside-semester' ? '🌙' : '😴'}</p>
         <p className="mt-2 text-lg font-black uppercase [font-stretch:115%]">{info.entry?.name ?? (info.status === 'outside-semester' ? 'Outside the semester' : 'No classes')}</p>
-        <p className="text-sm text-mute">{info.isWorkingDay ? 'Nothing in your timetable for this day.' : 'Enjoy. This day does not count.'}</p>
+        <p className="text-sm text-mute">{info.isWorkingDay ? (away.length ? 'The teachers are on leave, so nothing counts today.' : 'Nothing in your timetable for this day.') : 'Enjoy. This day does not count.'}</p>
+        {away.length > 0 && <TeacherAwayNote data={data} away={away} />}
         <DayChange date={date} today={today} info={info} data={data} hasClasses={false} />
         <ExtraClassButton date={date} data={data} lang={lang} />
       </section>
@@ -361,6 +381,7 @@ function DayView({ date, today, model, data, marked, plan }: { date: IsoDate; to
           <span className="text-xs font-bold tracking-wider uppercase">Edit →</span>
         </Link>
       )}
+      {away.length > 0 && <TeacherAwayNote data={data} away={away} />}
       {canPlan && <Planner key={sessions.map((s) => (isImportant(s) ? 1 : 0)).join("")} sessions={sessions.filter((s) => !markOf(s))} model={plannerModel} data={data} />}
 
       <div>
@@ -398,6 +419,11 @@ function DayView({ date, today, model, data, marked, plan }: { date: IsoDate; to
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <span className="leading-tight font-bold">{sub?.name ?? 'Deleted subject'}</span>
+                      {swappedFrom(data, s) && (
+                        <span className="rounded-full bg-call/25 px-2 py-0.5 text-[9px] font-black tracking-wider text-[#8a5a00] uppercase">
+                          🔁 {lang === 'english' ? 'instead of' : 'ki jagah'} {subject(swappedFrom(data, s)!)?.code || subject(swappedFrom(data, s)!)?.name}
+                        </span>
+                      )}
                       {s.slotId.startsWith('extra-') && (
                         <span className="rounded-full bg-indigo/10 px-2 py-0.5 text-[9px] font-black tracking-wider text-indigo uppercase">
                           {data.extraClasses?.find((x) => extraSlotId(x.id) === s.slotId)?.label ?? 'Extra'}
@@ -424,6 +450,16 @@ function DayView({ date, today, model, data, marked, plan }: { date: IsoDate; to
                     )}
                   </span>
                   <button
+                    type="button"
+                    onClick={() => setSwapOpen(swapOpen === s.slotId ? null : s.slotId)}
+                    aria-expanded={swapOpen === s.slotId}
+                    aria-label={lang === 'english' ? 'A different class happened in this slot' : 'Is slot mein koi aur class hui'}
+                    title={lang === 'english' ? 'Swapped? A different class happened here' : 'Class badli? Is time koi aur class hui'}
+                    className={`grid size-9 shrink-0 place-items-center rounded-full text-base transition-all duration-300 hover:scale-110 ${swapOpen === s.slotId || swappedFrom(data, s) ? 'bg-call/25' : 'text-ink/25 grayscale hover:bg-ink/5 hover:grayscale-0'}`}
+                  >
+                    <span className={`inline-block transition-transform duration-500 ${swapOpen === s.slotId ? 'rotate-180' : ''}`}>🔁</span>
+                  </button>
+                  <button
                     onClick={() => toggleImportant(s)}
                     aria-pressed={isImportant(s)}
                     aria-label={isImportant(s) ? 'Unflag test or viva' : 'Flag a test or viva in this class'}
@@ -435,6 +471,7 @@ function DayView({ date, today, model, data, marked, plan }: { date: IsoDate; to
                     ⭐
                   </button>
                 </div>
+                {swapOpen === s.slotId && <SwapPanel s={s} day={sessions} data={data} lang={lang} onDone={() => setSwapOpen(null)} />}
                 {isImportant(s) && <p className="-mt-1 px-4 pb-2 text-[11px] font-bold text-[#a86a00]">⭐ Test / viva today: Bunty says go</p>}
                 {mark && data.advice?.[sessionKey(s.date, s.slotId)] && <AdviceNote advice={data.advice[sessionKey(s.date, s.slotId)]!} mark={mark} lang={lang} />}
                 {s.slotId.startsWith('extra-') && (
@@ -533,6 +570,100 @@ function AdviceNote({ advice, mark, lang }: { advice: Verdict; mark: Mark; lang:
 const EXTRA_KINDS = ['Extra class', 'Workshop', 'Seminar', 'Test', 'Other'] as const;
 
 /** Anything outside the timetable that gave attendance: an extra class, a workshop… (ADR 0042, 0043). */
+/** "Sharma sir on leave · DBMS doesn't count today" (ADR 0057). */
+function TeacherAwayNote({ data, away }: { data: AppData; away: ReturnType<typeof teacherLeavesOn> }) {
+  const names = (ids: readonly string[]) => ids.map((id) => data.subjects.find((s) => s.id === id)).filter(Boolean).map((s) => s!.code || s!.name).join(', ');
+  return (
+    <Link href="/attendance/setup/calendar#teacher" className="mt-3 flex items-center gap-3 rounded-[20px] bg-white/80 px-4 py-3 text-left text-sm shadow-sm transition-transform hover:-translate-y-0.5">
+      <span className="text-2xl animate-bob">👨‍🏫</span>
+      <span className="flex-1">
+        {away.map((l) => (
+          <span key={l.id} className="block">
+            <b>{l.teacher ?? 'Teacher'}</b> on leave · {names(l.subjectIds)} doesn&apos;t count
+          </span>
+        ))}
+      </span>
+      <span className="text-xs font-bold tracking-wider uppercase">Edit →</span>
+    </Link>
+  );
+}
+
+/**
+ * Class swap (ADR 0057): "is time pe kaunsi class hui?". The slot counts for the subject
+ * actually taught; then Bunty offers the other half of a two-way swap on the same day.
+ */
+function SwapPanel({ s, day, data, lang, onDone }: { s: PlannedSession; day: PlannedSession[]; data: AppData; lang: BuntyLang; onDone: () => void }) {
+  const en = lang === 'english';
+  const key = sessionKey(s.date, s.slotId);
+  const planned = data.slots.find((x) => x.id === s.slotId)?.subjectId ?? s.subjectId;
+  const [gave, setGave] = useState<string | null>(null);
+  const name = (id: string) => data.subjects.find((x) => x.id === id)?.code || data.subjects.find((x) => x.id === id)?.name || '?';
+  const chip = 'rounded-full px-3 py-1.5 text-[11px] font-bold transition-all duration-300 active:scale-95';
+  const setSwap = (k: string, subjectId: string | null, timetable: string) =>
+    updateData((d) => {
+      const swaps = { ...d.swaps };
+      if (subjectId === null || subjectId === timetable) delete swaps[k];
+      else swaps[k] = subjectId;
+      return { ...d, swaps };
+    });
+  const pick = (id: string) => {
+    setSwap(key, id, planned);
+    if (id === planned) return onDone();
+    setGave(planned);
+  };
+  // The other half: a slot the same day that went to the subject that lost this one.
+  const others = gave ? day.filter((x) => x.slotId !== s.slotId && x.subjectId !== gave) : [];
+  return (
+    <div className="mx-3 mb-2 space-y-2.5 rounded-[18px] bg-call/10 p-3 animate-rise">
+      {gave === null ? (
+        <>
+          <p className="text-[11px] font-bold text-ink/70">{en ? `Which class happened at ${to12h(s.start)}?` : `${to12h(s.start)} pe kaunsi class hui?`}</p>
+          <div className="flex flex-wrap gap-1.5">
+            {data.subjects
+              .filter((x) => x.id !== s.subjectId && (!x.endedOn || x.endedOn >= s.date))
+              .map((x) => (
+                <button key={x.id} type="button" onClick={() => pick(x.id)} className={`${chip} bg-white text-ink hover:-translate-y-0.5`}>
+                  <span className="mr-1 inline-block size-2 rounded-full" style={{ background: x.color }} />
+                  {x.code || x.name}
+                </button>
+              ))}
+            {s.subjectId !== planned && (
+              <button type="button" onClick={() => pick(planned)} className={`${chip} bg-ink text-white`}>
+                ↩ {name(planned)} ({en ? 'timetable' : 'timetable wala'})
+              </button>
+            )}
+          </div>
+          <p className="text-[10px] text-mute">{en ? 'It counts for that subject; mark it as usual. Changing every week? Edit the timetable instead.' : 'Ye us subject mein ginega, mark waise hi kar. Har hafte badla hai? Timetable mein badal.'}</p>
+        </>
+      ) : (
+        <>
+          <p className="text-[11px] font-bold text-ink/70">
+            ✅ {en ? `Counted for ${name(s.subjectId)}.` : `${name(s.subjectId)} mein gina.`} {others.length > 0 && (en ? `Did ${name(gave)} happen in another slot today?` : `Aur ${name(gave)} aaj kisi aur slot mein hua?`)}
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {others.map((x) => (
+              <button
+                key={x.slotId}
+                type="button"
+                onClick={() => {
+                  setSwap(sessionKey(x.date, x.slotId), gave, data.slots.find((y) => y.id === x.slotId)?.subjectId ?? x.subjectId);
+                  onDone();
+                }}
+                className={`${chip} bg-white text-ink hover:-translate-y-0.5`}
+              >
+                {to12h(x.start)} · {name(x.subjectId)} → {name(gave)}
+              </button>
+            ))}
+            <button type="button" onClick={onDone} className={`${chip} bg-ink text-white`}>
+              {others.length ? (en ? 'No, done' : 'Nahi, ho gaya') : en ? 'Done' : 'Ho gaya'}
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 function ExtraClassButton({ date, data, lang }: { date: IsoDate; data: AppData; lang: BuntyLang }) {
   const [open, setOpen] = useState(false);
   const en = lang === 'english';
@@ -704,13 +835,16 @@ function BuntyWeek({ plan: full, model, data, today, date, onPick }: { plan: Day
   const name = (id: string) => data.subjects.find((s) => s.id === id)?.code || data.subjects.find((s) => s.id === id)?.name || id;
   const color = (id: string) => data.subjects.find((s) => s.id === id)?.color;
   const short = (d: IsoDate) => (d === today ? (en ? 'Today' : 'Aaj') : d === addDays(today, 1) ? (en ? 'Tomorrow' : 'Kal') : `${WEEKDAY_NAMES[weekdayOf(d)].slice(0, 3)} ${Number(d.slice(8, 10))}`);
-  const rows = data.subjects
+  // Lenient subjects go last, on their own (ADR 0057).
+  const rows = [...data.subjects.filter((s) => !s.relaxed), ...data.subjects.filter((s) => s.relaxed)]
     .map((s) => {
       const input = model.planInputs[s.id];
       if (!input) return null;
       const sum = summarise(input);
       const left = input.remaining;
-      return { s, sum, left, bunks: sum.safeSkips, attend: Math.max(0, left - sum.safeSkips) };
+      const over = isEnded(s, today);
+      const free = !!s.relaxed && lenientAim(s) === 0;
+      return { s, sum, left, bunks: sum.safeSkips, attend: Math.max(0, left - sum.safeSkips), over, free };
     })
     .filter((r): r is NonNullable<typeof r> => r !== null);
   // A trip inside the window explains the empty days (ADR 0048).
@@ -934,16 +1068,22 @@ function BuntyWeek({ plan: full, model, data, today, date, onPick }: { plan: Day
           <span className="text-right text-[9px] font-bold tracking-wider text-white/45 uppercase">{en ? 'Now' : 'Abhi'}</span>
           <span className="text-right text-[9px] font-bold tracking-wider text-[#7ee2a8] uppercase">{en ? 'Can bunk' : 'Bunk'}</span>
           <span className="text-right text-[9px] font-bold tracking-wider text-white/45 uppercase">{en ? 'Must attend' : 'Jaana hai'}</span>
-          {rows.map(({ s, sum, left, bunks, attend }) => (
+          {rows.map(({ s, sum, left, bunks, attend, over, free }, i) => (
             <div key={s.id} className="contents">
+              {s.relaxed && !rows[i - 1]?.s.relaxed && (
+                <span className="col-span-4 mt-1.5 border-t border-white/10 pt-2 text-[9px] font-bold tracking-[.2em] text-white/45 uppercase">
+                  😎 {en ? 'Lenient profs · on their own, not in overall' : 'Chill profs · alag hisaab, overall mein nahi'}
+                </span>
+              )}
               <span className="flex min-w-0 items-center gap-1.5 font-bold">
                 <span className="size-2 shrink-0 rounded-full" style={{ background: s.color }} />
                 <span className="truncate">{s.code || s.name}</span>
+                {s.relaxed && !free && <span className="shrink-0 text-[9px] font-bold text-white/45">{lenientAim(s)}%</span>}
               </span>
-              <span className={`text-right tabular-nums ${sum.meetsMinimum ? '' : 'font-black text-[#ff9b9e]'}`}>{sum.percent === null ? '—' : `${Math.floor(sum.percent)}%`}</span>
-              <span key={`${s.id}-${bunks}`} className="text-right font-black text-[#7ee2a8] tabular-nums animate-pop">{s.relaxed ? '∞' : bunks}</span>
+              <span className={`text-right tabular-nums ${sum.meetsMinimum || free ? '' : 'font-black text-[#ff9b9e]'}`}>{sum.percent === null ? '—' : `${Math.floor(sum.percent)}%`}</span>
+              <span key={`${s.id}-${bunks}`} className="text-right font-black text-[#7ee2a8] tabular-nums animate-pop">{over ? '🔒' : free ? '∞' : bunks}</span>
               <span className="text-right tabular-nums text-white/80">
-                {s.relaxed ? '—' : `${attend}/${left}`}
+                {over ? (en ? 'final' : 'final') : free ? '—' : `${attend}/${left}`}
               </span>
             </div>
           ))}

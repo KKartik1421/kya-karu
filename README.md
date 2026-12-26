@@ -123,6 +123,10 @@ Each guide joins the same app when it's ready. Plans can change.
 - **The app lock keeps room-mates out.** It doesn't scramble your data, so don't treat it as bank-level security.
 - **Clearing your browser's data deletes your plan.** Save a backup from the **Me** page now and then.
 
+## 📜 Licence
+
+Free to download and use for yourself. Please don't change it, re-share it or sell it: send friends to this page instead. The exact terms are in [LICENSE.md](LICENSE.md).
+
 ## 🛠️ For developers
 
 Next.js, React and TypeScript in a pnpm workspace. All attendance maths lives in `packages/core`, with tests.

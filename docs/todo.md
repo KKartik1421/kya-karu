@@ -43,4 +43,4 @@ The founder wants students to download KYA KARU from GitHub and use it online or
 - **Done:** app lock instead of email login, reminders in the app, Telegram and the extension hidden ([ADR 0064](decisions/0064-download-version-app-lock.md)).
 - **Telegram for downloads:** built and switched on ([ADR 0065](decisions/0065-telegram-bot-on-cloudflare.md)).
 - **Phones:** a computer download doesn't run on a phone. Phones wait for the website or the mobile app.
-- **Before the repository is public:** choose a licence and hide the founder's email in the commits. README.md is done.
+- **Public repository (done 2026-12-27):** licence PolyForm Strict (use, but not copy), and commits use GitHub's no-reply address.

@@ -10,6 +10,7 @@ A dated, newest-first journal of what was built, decided and learned. Short entr
 - **Built:** `Start KYA KARU.bat` with `scripts/start.mjs` ([ADR 0066](decisions/0066-windows-version-easy-start.md)); a new README with pictures, install steps, this version vs the website, the roadmap and privacy; pictures in `docs/images/`.
 - **Fixed:** Bunty's chat promised "20 AI chats left" in the Windows version, where AI needs the student's own key. Bunty's timetable card now says photos are read on the device.
 - **Checked:** a fresh copy in a folder with spaces installed, built and started by itself in about two minutes; all 21 app and guide screens opened with no errors; no keys or personal details in any file.
+- **Public on GitHub:** the founder chose a public repository, PolyForm Strict as the licence (free to use, no changes, no re-sharing), and GitHub's no-reply address in every commit instead of a personal email. Commit ids changed because of that.
 - **Not checked:** another laptop, and a laptop without Node.js.
 
 ## 2026-12-26: Bunty's Telegram bot, ready for Cloudflare's free plan

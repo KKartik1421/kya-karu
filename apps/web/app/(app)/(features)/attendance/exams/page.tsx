@@ -26,12 +26,14 @@ import {
   type IsoDate,
 } from '@kyakaru/core/calendar';
 import { AiKeySheet } from '@/components/ai-key-sheet';
-import { Button, Field, PageHeader, Segmented, Sheet, Stepper, inputClass, useConfirm } from '@/components/ui';
+import { Button, Field, PageHeader, Segmented, Sheet, Stepper, inputClass } from '@/components/ui';
+import { askFirst } from '@/components/ask-first';
 import { buntyPrefs } from '@/lib/bunty';
-import { countFreePhoto, freePhotosUsed, ownKeyForRequest } from '@/lib/ai-key';
+import { countFreePhoto, freePhotosUsed, keyComesFirst, ownKeyForRequest } from '@/lib/ai-key';
 import { examSchedules, nextExamKind, papersFromRows, papersFromText, yearHint } from '@/lib/exams';
 import { localToday } from '@/lib/model';
 import { ACCEPT, importFile } from '@/lib/photo/files';
+import { readOnPhone } from '@/lib/photo/ocr';
 import type { ExtractedExams, PhotoError } from '@/lib/photo/schema';
 import { type Shared, useSharedHandoff } from '@/lib/shared-file';
 import { newId, updateData, useAppData, useHydrated, type AppData } from '@/lib/store';
@@ -59,7 +61,6 @@ export default function ExamsPage() {
   const [kindChoice, setKind] = useState<ExamKind | null>(null);
   const [editing, setEditing] = useState<ExamSchedule | 'new' | null>(null);
   const [shared, setShared] = useState<Shared | null>(null);
-  const confirm = useConfirm();
   // Shared from WhatsApp / Gallery / Files (ADR 0034): open a new schedule with it.
   useSharedHandoff((s) => {
     setShared(s);
@@ -76,8 +77,8 @@ export default function ExamsPage() {
 
   const en = buntyPrefs(data).lang === 'english';
   const schedules = examSchedules(data).filter((s) => s.kind === kind && s.source !== 'official' && !s.id.startsWith('rough-'));
-  const remove = (s: ExamSchedule) => {
-    if (!confirm(`Delete “${s.label}”? Bunty stops using it for predictions.`)) return;
+  const remove = async (s: ExamSchedule) => {
+    if (!(await askFirst(`Delete “${s.label}”? Bunty stops using it for predictions.`))) return;
     updateData((d) => ({ ...d, exams: (d.exams ?? []).filter((x) => x.id !== s.id) }));
   };
 
@@ -242,7 +243,7 @@ function PredictionCard({ p, kind, data, today, en }: { p: ExamPrediction; kind:
             ⏳ <b className="text-white">{toStart}</b> {en ? `days to go${p.start.from !== p.start.to ? ' (earliest)' : ''}` : `din bache${p.start.from !== p.start.to ? ' (jaldi se jaldi)' : ''}`}
           </p>
         )}
-        <Timeline p={p} anchor={anchor} anchorLabel={kind === 'end' ? (en ? 'Last class' : 'Last class') : en ? 'Classes began' : 'Sem start'} today={today} />
+        <Timeline p={p} anchor={anchor} anchorLabel={kind === 'end' ? (en ? 'Last class' : 'Aakhri class') : en ? 'Classes began' : 'Sem shuru'} today={today} en={en} />
         <div className="mt-4 flex flex-wrap gap-2 text-[12px]">
           {p.papers !== null && <span className="rounded-full bg-white/10 px-3 py-1.5">📝 {plural(p.papers, 'paper')}</span>}
           {p.gap && (
@@ -279,19 +280,20 @@ function PredictionCard({ p, kind, data, today, en }: { p: ExamPrediction; kind:
  * Anchor → exams → go home → back, as a dated step list (ADR 0048): every step says its date
  * (or date range, when it's a guess) and how far away it is, with a "today" marker in between.
  */
-function Timeline({ p, anchor, anchorLabel, today }: { p: ExamPrediction; anchor: IsoDate; anchorLabel: string; today: IsoDate }) {
+function Timeline({ p, anchor, anchorLabel, today, en }: { p: ExamPrediction; anchor: IsoDate; anchorLabel: string; today: IsoDate; en: boolean }) {
   const guess = p.confidence !== 'official';
   const when = (w: DateWindow) => {
     const a = daysBetween(today, w.from);
     const b = daysBetween(today, w.to);
     if (b < 0) return 'done';
     if (a <= 0 && b >= 0) return 'now';
+    if (!en) return a === b ? `${a} din mein` : `${a}–${b} din mein`;
     return a === b ? `in ${a} day${a === 1 ? '' : 's'}` : `in ${a}–${b} days`;
   };
   const steps: { key: string; icon: string; label: string; w: DateWindow; dot: string; note?: string }[] = [
     { key: 'anchor', icon: '🏫', label: anchorLabel, w: { from: anchor, to: anchor }, dot: 'bg-white' },
-    { key: 'first', icon: '📝', label: guess ? 'First paper · likely between' : 'First paper', w: p.start, dot: 'bg-indigo-soft' },
-    { key: 'last', icon: '🏁', label: guess ? 'Last paper · likely between' : 'Last paper', w: p.end, dot: 'bg-indigo-soft' },
+    { key: 'first', icon: '📝', label: en ? (guess ? 'First paper · likely between' : 'First paper') : guess ? 'Pehla paper · shayad' : 'Pehla paper', w: p.start, dot: 'bg-indigo-soft' },
+    { key: 'last', icon: '🏁', label: en ? (guess ? 'Last paper · likely between' : 'Last paper') : guess ? 'Aakhri paper · shayad' : 'Aakhri paper', w: p.end, dot: 'bg-indigo-soft' },
   ];
   const todayAt = steps.findIndex((s) => compareDates(s.w.from, today) > 0);
   return (
@@ -304,7 +306,7 @@ function Timeline({ p, anchor, anchorLabel, today }: { p: ExamPrediction; anchor
             {i === todayAt && (
               <div className="flex items-center gap-2 py-1 pl-[18px]">
                 <span className="h-px flex-1 bg-white/40" />
-                <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-black tracking-wider text-ink uppercase">Today · {short(today)}</span>
+                <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-black tracking-wider text-ink uppercase">{en ? 'Today' : 'Aaj'} · {short(today)}</span>
                 <span className="h-px flex-1 bg-white/40" />
               </div>
             )}
@@ -322,7 +324,7 @@ function Timeline({ p, anchor, anchorLabel, today }: { p: ExamPrediction; anchor
                 {s.note && <p className="text-[11px] text-white/45">{s.note}</p>}
               </div>
               <span className={`mt-1 shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${st === 'now' ? 'bg-white text-ink' : st === 'done' ? 'text-white/40' : 'bg-white/10 text-white/80'}`}>
-                {st === 'now' ? 'now' : st}
+                {st === 'now' ? (en ? 'now' : 'abhi') : st === 'done' && !en ? 'ho gaya' : st}
               </span>
             </div>
           </li>
@@ -369,11 +371,11 @@ function OrderCard({ p, en }: { p: ExamPrediction; en: boolean }) {
 
 type Mode = 'quick' | 'papers';
 const PHOTO_ERROR: Partial<Record<PhotoError | 'no-table' | 'unsupported' | 'old-excel' | 'broken', string>> = {
-  'not-configured': 'KYA KARU’s photo reader is off right now. Add your own AI key, upload Excel/Word/PDF, paste the text, or fill it in quickly.',
+  'not-configured': 'The free reader couldn’t make that photo out. Try a straighter, brighter one, add your own AI key (Gemini’s is free), or fill it in quickly.',
   'own-key-bad': 'Your AI key didn’t work. Check it, or fill it in another way.',
   'own-key-credit': 'Your AI key is out of credit.',
   busy: 'The AI is busy right now. Try again in a minute.',
-  offline: 'No internet right now 📴 Reading a photo needs the net. Paste, files and quick fill work offline.',
+  offline: 'No internet right now 📴 The free reader couldn’t make that photo out, or isn’t saved on this phone yet. Paste, files and quick fill work offline.',
   unreadable: 'I couldn’t read an exam schedule in that. Try a straighter, brighter photo.',
   'no-table': 'I couldn’t find exam dates in that file.',
   unsupported: 'I can’t read that kind of file. Use a photo, PDF, Excel, Word or CSV.',
@@ -416,6 +418,9 @@ function ScheduleEditor({
   const [keyOpen, setKeyOpen] = useState(false);
   const file = useRef<HTMLInputElement>(null);
 
+  /** The photo the free reader read, in case the student wants an AI to try it instead. */
+  const [lastPhoto, setLastPhoto] = useState<File | null>(null);
+
   const official = source === 'official';
   const year = yearHint(official ? sem.lastTeachingDay : anchor, today);
   const changeKind = (k: ExamKind) => {
@@ -430,13 +435,21 @@ function ScheduleEditor({
     setMessage(`✓ Found ${plural(found.length, 'paper')} ${how}. Check the dates below before saving.`);
   };
 
-  const pick = async (f: File) => {
+  const pick = async (f: File, ai = false) => {
     setBusy(true);
     setMessage(null);
     try {
       const got = await importFile(f, 'exams');
       if (got.kind === 'error') return setMessage(PHOTO_ERROR[got.error] ?? 'I couldn’t open that file.');
       if (got.kind === 'table') return take(papersFromRows(got.rows, year), `in your ${got.source} file (read on your phone, no AI)`);
+      if (!ai && !keyComesFirst()) {
+        const found = papersFromRows((await readOnPhone(got.canvas)) ?? [], year);
+        if (found.length > 1) {
+          setLastPhoto(f);
+          return take(found, `in the ${got.source} (read free on your phone)`);
+        }
+      }
+      setLastPhoto(null);
       if (!navigator.onLine) return setMessage(PHOTO_ERROR.offline ?? 'No internet.');
       const res = await fetch('/api/timetable-photo', {
         method: 'POST',
@@ -565,10 +578,15 @@ function ScheduleEditor({
               Read pasted text
             </Button>
           )}
-          <p className="mt-2 text-[11px] text-mute">Excel, Word, CSV and PDF are read on your phone for free. Photos use AI.</p>
+          <p className="mt-2 text-[11px] text-mute">Everything is read on your phone for free. Only a photo it can’t read goes to an AI.</p>
         </div>
 
         {message && <p className="rounded-2xl bg-white/70 p-3 text-sm animate-rise">{message}</p>}
+        {lastPhoto && !busy && (
+          <button onClick={() => void pick(lastPhoto, true)} className="text-xs font-bold text-indigo hover:underline">
+            ✨ Lots wrong? Read it with AI
+          </button>
+        )}
 
         <Segmented
           size="sm"

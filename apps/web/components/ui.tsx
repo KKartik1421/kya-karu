@@ -53,7 +53,7 @@ export function PageHeader({
           )}
         </div>
         {eyebrow && <p className="text-[10px] font-bold tracking-[.3em] text-mute uppercase">{eyebrow}</p>}
-        <h1 className="mt-1 text-[36px] leading-[.92] font-black uppercase [font-stretch:125%]">{title}</h1>
+        <h1 className={`mt-1 leading-[.92] font-black uppercase [font-stretch:125%] ${action ? 'text-[31px] sm:text-[36px]' : 'text-[36px]'}`}>{title}</h1>
       </div>
       {action}
     </header>
@@ -273,7 +273,3 @@ export function Eyebrow({ children, className = '' }: { children: ReactNode; cla
   return <p className={`text-[10px] font-bold tracking-[.3em] text-mute uppercase ${className}`}>{children}</p>;
 }
 
-/** Confirm before deleting, in the sheet's footer style. */
-export function useConfirm() {
-  return (message: string) => window.confirm(message);
-}

@@ -4,6 +4,7 @@
  * checking a code is re-signing with what the student typed. Wrong tries are counted per ticket.
  */
 import { createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
+import { counter, type Counter } from './limits';
 
 export const CODE_TTL_MS = 10 * 60_000;
 export const MAX_TRIES = 5;
@@ -26,9 +27,8 @@ export function makeOtp(email: string, secret: string, now = Date.now()): { code
 
 export type OtpCheck = 'ok' | 'wrong' | 'expired' | 'too-many' | 'bad';
 
-const tries = new Map<string, number>();
-
-export function checkOtp(email: string, code: string, token: string, secret: string, now = Date.now()): OtpCheck {
+/** Tries and use are counted through lib/auth/limits.ts, shared by every copy of the server. */
+export async function checkOtp(email: string, code: string, token: string, secret: string, c: Counter = counter(), now = Date.now()): Promise<OtpCheck> {
   const [payload, sig] = token.split('.');
   if (!payload || !sig) return 'bad';
   let t: Ticket;
@@ -37,32 +37,14 @@ export function checkOtp(email: string, code: string, token: string, secret: str
   } catch {
     return 'bad';
   }
-  if (t.e !== email || typeof t.x !== 'number' || typeof t.n !== 'string') return 'bad';
+  if (!t || t.e !== email || typeof t.x !== 'number' || typeof t.n !== 'string' || !/^[\w-]{12}$/.test(t.n)) return 'bad';
   if (now > t.x) return 'expired';
-  const used = tries.get(t.n) ?? 0;
-  if (used >= MAX_TRIES) return 'too-many';
+  if ((await c.hit(`kk:otp:try:${t.n}`, CODE_TTL_MS / 1000)).n > MAX_TRIES) return 'too-many';
   const want = Buffer.from(sign(secret, payload, code.trim()));
   const got = Buffer.from(sig);
-  if (want.length === got.length && timingSafeEqual(want, got)) {
-    tries.set(t.n, MAX_TRIES); // one use only
-    return 'ok';
-  }
-  tries.set(t.n, used + 1);
-  if (tries.size > 10_000) tries.clear();
-  return 'wrong';
-}
-
-/** Sending limits per email and per IP (in memory: fine for one server; the cloud keeps them at launch). */
-const sends = new Map<string, number[]>();
-export function allowSend(keys: readonly string[], now = Date.now()): { ok: true } | { ok: false; waitS: number } {
-  for (const k of keys) {
-    const list = (sends.get(k) ?? []).filter((t) => now - t < 60 * 60_000);
-    const last = list.at(-1);
-    if (last !== undefined && now - last < 30_000) return { ok: false, waitS: Math.ceil((30_000 - (now - last)) / 1000) };
-    if (list.length >= (k.startsWith('ip:') ? 20 : 6)) return { ok: false, waitS: Math.ceil((60 * 60_000 - (now - list[0]!)) / 1000) };
-  }
-  for (const k of keys) sends.set(k, [...(sends.get(k) ?? []).filter((t) => now - t < 60 * 60_000), now]);
-  return { ok: true };
+  if (want.length !== got.length || !timingSafeEqual(want, got)) return 'wrong';
+  // One use only.
+  return (await c.hit(`kk:otp:used:${t.n}`, CODE_TTL_MS / 1000)).n > 1 ? 'too-many' : 'ok';
 }
 
 let devSecret: string | null = null;

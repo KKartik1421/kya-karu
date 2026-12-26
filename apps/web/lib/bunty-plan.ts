@@ -22,7 +22,7 @@ export function useBuntyPlan(model: AttendanceModel, data: AppData, today: IsoDa
       .filter((d) => !leaveOn(data, d))
       .map((date) => ({
         date,
-        classes: model.sessions
+        classes: model.open
           .filter((s) => s.date === date && !data.marks[sessionKey(s.date, s.slotId)])
           .map((s) => ({ id: s.slotId, subjectId: s.subjectId, weight: s.weight, ...(data.important?.[sessionKey(s.date, s.slotId)] ? { important: true } : {}) })),
       }));

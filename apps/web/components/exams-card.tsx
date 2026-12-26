@@ -11,6 +11,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { addDays, compareDates, predictExams, roughWeekRange, type ExamPaper, type IsoDate, type RoughDate, type RoughWeek } from '@kyakaru/core/calendar';
 import { Button, Field, Segmented, Sheet, inputClass } from '@/components/ui';
+import { askFirst } from '@/components/ask-first';
 import { EXAM_TYPE, examKindOf, examLabel, examList, examSchedules, examPrediction } from '@/lib/exams';
 import { localToday } from '@/lib/model';
 import { newId, updateData, useAppData, type AppData, type ExamType, type StoredEntry } from '@/lib/store';
@@ -255,8 +256,8 @@ function ExamSheet({ kind, existing, onClose }: { kind: ExamType; existing?: Sto
     }));
     onClose();
   };
-  const remove = () => {
-    if (!existing || !window.confirm(`Delete “${existing.name || LABEL[kind]}”? A trip home after them stays, unlinked.`)) return;
+  const remove = async () => {
+    if (!existing || !(await askFirst(`Delete “${existing.name || LABEL[kind]}”? A trip home after them stays, unlinked.`))) return;
     updateData((dd) => ({
       ...dd,
       entries: dd.entries.filter((e) => e.id !== existing.id),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { placedToRows, tableToTimetable, timeRange, type PlacedText } from './grid';
+import { placedToRows, tableToTimetable, timeRange, type PlacedText, isUnknownTime, tidyPhotoRows } from './grid';
 
 describe('timeRange', () => {
   it('reads 12-hour college times without AM/PM', () => {
@@ -105,7 +105,57 @@ describe('placedToRows', () => {
     expect(tt.classes[0]).toEqual({ day: 'Mon', start: '09:00', end: '09:50', subject: 'DBMS', room: 'LH-4' });
   });
 
+  it('rebuilds a table with the days across the top', () => {
+    const rows = placedToRows([
+      t('Time', 10, 10), t('Monday', 100, 10), t('Tuesday', 200, 10),
+      t('9:00-9:50', 10, 50), t('DBMS', 105, 50), t('LH-4', 105, 62), t('OS', 210, 50),
+      t('10:00-10:50', 10, 90), t('CN', 210, 90),
+    ]);
+    expect(rows).toEqual([['', 'Monday', 'Tuesday'], ['9:00-9:50', 'DBMS LH-4', 'OS'], ['10:00-10:50', '', 'CN']]);
+    expect(tableToTimetable(rows).classes[0]).toEqual({ day: 'Mon', start: '09:00', end: '09:50', subject: 'DBMS', room: 'LH-4' });
+  });
+
   it('gives nothing when there are no days', () => {
     expect(placedToRows([t('Hello', 0, 0)])).toEqual([]);
   });
+});
+
+describe('tidying a table read off a photo', () => {
+  const photo = [
+    ['Dws', '9:30- 10:30', '10:30 11:30', '', '1:10-2:10'],
+    ['Mon', 'SRP', 'RDBMS', 'OOPM', 'COA'],
+    ['', 'COA', 'RDBMS', 'OOPM', '-'],
+    ['Wed', 'SRP', 'OOPM', 'FLAT', 'COA'],
+  ];
+
+  it('names the days in between from two it could read', () => {
+    expect(tidyPhotoRows(photo).slice(1).map((r) => r[0])).toEqual(['Mon', 'Tue', 'Wed']);
+  });
+
+  it('fills a smudged time from the periods beside it', () => {
+    expect(tidyPhotoRows(photo)[0]).toEqual(['', '09:30-10:30', '10:30-11:30', '11:30-12:30', '13:10-14:10']);
+  });
+
+  it('keeps classes whose time it could not read, for the student to fill', () => {
+    const rows = [['', '9:00-9:50', ''], ['Mon', 'OS', 'CN'], ['Tue', 'CN', 'OS']];
+    const x = tableToTimetable(rows, true);
+    expect(x.classes).toHaveLength(4);
+    const lost = x.classes.filter((c) => isUnknownTime(c.start));
+    expect(lost).toHaveLength(2);
+    expect(lost[0]!.start).toBe(lost[1]!.start);
+    expect(tableToTimetable(rows).classes.some((c) => isUnknownTime(c.start))).toBe(false);
+  });
+
+  it('takes the first of two lab batches written without spaces', () => {
+    const x = tableToTimetable([['', '9:00-10:50'], ['Mon', 'DBMS LAB/OOPM LAB'], ['Tue', 'OS']]);
+    expect(x.classes[0]!.subject).toBe('DBMS LAB');
+  });
+});
+
+it('names letter-only subjects from the list under the table, not from the teachers’ list', () => {
+  const x = tableToTimetable([['', '9:30-10:30', '10:30-11:30'], ['Mon', 'OOPM', 'SRP'], ['Tue', 'SRP', 'OOPM'], ['OOPM', 'Object Oriented Programming', 'SRP:', 'Dr. P. Rao'], ['SRP', 'Statistics and Random Processes']]);
+  expect(x.subjects).toEqual([
+    { code: 'OOPM', name: 'Object Oriented Programming', type: 'theory' },
+    { code: 'SRP', name: 'Statistics and Random Processes', type: 'theory' },
+  ]);
 });

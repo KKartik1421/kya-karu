@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { FEATURES, SHERU, isOpenable, visibleFeatures } from '@kyakaru/core';
+import { ByLang } from '@/components/by-lang';
 import { HelloName } from '@/components/hello-name';
 
 export default function HomePage() {
@@ -19,7 +20,7 @@ export default function HomePage() {
 
       <section style={{ '--i': 1 } as React.CSSProperties}>
         <HelloName />
-        <h1 className="text-[clamp(64px,22vw,96px)] leading-[.84] font-black tracking-[-.03em] uppercase [font-stretch:125%]">
+        <h1 className="text-[clamp(48px,18.5vw,96px)] leading-[.84] font-black tracking-[-.03em] uppercase [font-stretch:125%]">
           Kya
           <br />
           Karu<span className="text-indigo">?</span>
@@ -53,9 +54,7 @@ export default function HomePage() {
         <span className="text-[10px] font-bold tracking-[.3em] text-indigo uppercase">First up · with {firstUp.guide.name}</span>
         <span className="mt-2 flex items-end justify-between gap-3">
           <span className="text-[34px] leading-[.9] font-black uppercase [font-stretch:125%]">
-            Aaj class
-            <br />
-            jaun ya nahi?
+            <ByLang en={<>Class today:<br />go or skip?</>} hinglish={<>Aaj class<br />jaun ya nahi?</>} />
           </span>
           <span className="text-5xl transition-transform duration-500 group-hover:-rotate-12 group-hover:scale-110">{firstUp.guide.emoji}</span>
         </span>
@@ -65,7 +64,7 @@ export default function HomePage() {
       <section style={{ '--i': 4 } as React.CSSProperties}>
         <div className="flex items-baseline justify-between">
           <h2 className="text-[10px] font-bold tracking-[.3em] text-mute uppercase">The squad</h2>
-          <Link href="/squad" className="text-xs font-bold text-indigo">
+          <Link href="/squad" className="-my-2 py-2 text-xs font-bold text-indigo">
             See all →
           </Link>
         </div>

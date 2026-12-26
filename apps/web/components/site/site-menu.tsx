@@ -12,10 +12,11 @@ import { useEffect, useState } from 'react';
 import { LoginLink } from '@/components/login/login-link';
 import { useAccount } from '@/lib/account';
 import { GuideAvatar } from '@/components/guide-avatar';
+import { DOWNLOAD, TELEGRAM } from '@/lib/edition';
 import { scrollToSection } from './site-motion';
 import { SquadDock, squadDock } from './squad-dock';
 
-export const SECTIONS = [
+const ALL_SECTIONS = [
   { id: 'top', label: 'Sheru' },
   { id: 'story', label: 'The idea' },
   { id: 'bunty', label: 'Live now' },
@@ -26,6 +27,7 @@ export const SECTIONS = [
   { id: 'squad', label: 'The squad' },
   { id: 'roadmap', label: 'Roadmap' },
 ] as const;
+export const SECTIONS = ALL_SECTIONS.filter((s) => TELEGRAM || s.id !== 'extension').map((s) => (DOWNLOAD && s.id === 'extension' ? { ...s, label: 'Telegram' } : s));
 
 export function SiteMenu() {
   const [open, setOpen] = useState(false);
@@ -36,7 +38,7 @@ export function SiteMenu() {
   useEffect(() => {
     const onScroll = () => {
       const line = window.innerHeight * 0.45;
-      let on: string = SECTIONS[0].id;
+      let on: string = ALL_SECTIONS[0].id;
       for (const s of SECTIONS) {
         const el = document.getElementById(s.id);
         if (el && el.getBoundingClientRect().top <= line) on = s.id;
@@ -93,7 +95,7 @@ export function SiteMenu() {
           <span aria-hidden className="h-px w-6 bg-ink/15" />
           <SquadDock />
           <span aria-hidden className="h-px w-6 bg-ink/15" />
-          {account ? (
+          {DOWNLOAD ? null : account ? (
             <Link
               href="/me"
               aria-label="Your account"
@@ -155,7 +157,7 @@ export function SiteMenu() {
           <Link tabIndex={open ? 0 : -1} href="/home" className="rounded-full bg-indigo px-6 py-3.5 text-sm font-black tracking-wider text-white uppercase shadow-[0_10px_30px_rgb(91_61_245/0.4)] transition-transform hover:scale-105">
             Open KYA KARU ↗
           </Link>
-          {!account && (
+          {!DOWNLOAD && !account && (
             <LoginLink className="login-glow rounded-full bg-ink px-6 py-3.5 text-sm font-black tracking-wider text-white uppercase transition-transform hover:scale-105">
               🔑 Login
             </LoginLink>

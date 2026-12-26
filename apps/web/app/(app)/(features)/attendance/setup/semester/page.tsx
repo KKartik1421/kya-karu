@@ -5,7 +5,8 @@ import { useState, useEffect } from 'react';
 import { WEEKDAY_NAMES, roughEndDate, roughWeekRange, weekdayOf, workingDaysSummary, nationalHolidayEntries, type RoughDate, type RoughWeek, type SaturdayRule } from '@kyakaru/core/calendar';
 import { summarise, targetPercent, type ExcusedPolicy, type TargetSetting } from '@kyakaru/core/attendance';
 import { fmtDay } from '@/components/charts';
-import { Button, Card, Field, PageHeader, Segmented, Stepper, Toggle, inputClass, useConfirm } from '@/components/ui';
+import { Button, Card, Field, PageHeader, Segmented, Stepper, Toggle, inputClass } from '@/components/ui';
+import { askFirst } from '@/components/ask-first';
 import Link from 'next/link';
 import { ExamsCard } from '@/components/exams-card';
 import { BreaksCard } from '@/components/breaks-card';
@@ -133,7 +134,6 @@ function SemesterForm({
       window.removeEventListener('hashchange', go);
     };
   }, []);
-  const confirm = useConfirm();
   const router = useRouter();
   const today = localToday();
   const [s, setS] = useState<SemesterSettings>(
@@ -177,13 +177,14 @@ function SemesterForm({
       )
     : null;
 
-  const save = () => {
+  const save = async () => {
     const name = degree.name.trim();
     // A final last day locks the semester: the day after it ends, it moves to My semesters (ADR 0050).
     const isFinal = finalEnd && !s.endGuess;
     if (isFinal && !(initial?.endFinal && initial.lastTeachingDay === s.lastTeachingDay)) {
-      const ok = confirm(
+      const ok = await askFirst(
         `Is ${fmtDay(s.lastTeachingDay)} ${s.lastTeachingDay.slice(0, 4)} the final last day of classes?\n\nAfter the semester is over (after your end-sem exams, if you've set them), Bunty moves it to My semesters automatically and it can't be changed any more.`,
+        'Yes, it’s final',
       );
       if (!ok) return;
     }

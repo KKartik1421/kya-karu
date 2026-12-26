@@ -58,7 +58,7 @@ Every college sets a minimum attendance a student needs to be allowed to sit exa
 - **Degree and semester** *(ADR 0041)*: degree, branch (optional), the semester you're in and the total in the degree. Asked once and kept across semesters.
 - **Subjects** *(ADR 0041)*: each with an optional teacher and its own target (beats the overall target). Timetable step 3 opens **By subject**: tick the weekdays each subject runs, then tap a time.
 - **Calendar step** *(ADR 0041)*: "Your dates" first (Upload your calendar / Do it myself), then a Month or Year calendar, then that month's or this week's holidays. Add date offers my day off, local holiday, exams and semester break (length chips); college holidays and extra working days come from tapping a day.
-- **One-off days on Today** *(ADR 0041)*: "Aaj class hui thi?" (pick whose timetable ran), Holiday, and Workshop / duty (all classes excused), each with Change back.
+- **One-off days on Today** *(ADR 0041)*: "Aaj class hui thi?" (pick whose timetable ran), Holiday, and Attendance milegi (any reason, any number of days, [ADR 0061](../decisions/0061-attendance-given-chill-late-start.md)), each with Change back.
 - Semester dates, attendance rule (default 75%, editable), per-subject or overall.
 - Option: "I'm starting mid-semester": enter current attended / held per subject so the numbers start correct.
 - **Rough end date** *(added 2026-12-19, [ADR 0021](../decisions/0021-own-attendance-target.md))*: if the last day of classes isn't known, pick a month and "1st / 2nd / 3rd / 4th / last week". Classes are counted only until the first day of that week, so no bunk is overpromised.
@@ -77,6 +77,8 @@ Every college sets a minimum attendance a student needs to be allowed to sit exa
 **Photo upload built (2026-12-19, [ADR 0023](../decisions/0023-timetable-photo-claude.md)):** `/attendance/setup/photo`. The photo is shrunk on the phone, read by Claude into subjects and classes, and shown on a **"Check it"** screen beside the photo, where every row can be edited, added or deleted; clashes block saving. Subjects the student already has are matched so marks are kept. When attendance is already marked, the new timetable starts today and the old one ends yesterday (past records stay); deleting or replacing a marked class does the same. A demo works without uploading. Live accuracy on real timetables is not measured yet.
 
 **Reader chain, own keys and files (2026-12-19, [ADR 0025](../decisions/0025-photo-reader-chain-own-keys-files.md)):** Excel, Word, CSV and text PDFs are read on the phone with no AI and no cost. Photos and scanned PDFs go to KYA KARU's Claude, then a free Gemini backup, then the student's own AI key (Gemini, ChatGPT, Claude or DeepSeek), which stays on their device. The founder can switch paid reading off (`PHOTO_READERS=none`) or give a few free photos per device (`PHOTO_FREE_LIMIT`). If no reader is available, the app says so and offers the other ways in.
+
+**Photos read on the phone (2026-12-26, [ADR 0063](../decisions/0063-photos-read-on-the-phone.md)):** free, with no AI key and nothing uploaded; an AI (the student's own key) is only the backup.
 
 *"Join your class's timetable" (shared with classmates) is a Version 2 social feature ([ADR 0007](../decisions/0007-personal-first-social-in-v2.md)). In Version 1, students share photos with each other on WhatsApp and each uploads their own.*
 
@@ -303,6 +305,8 @@ Student (college, course, year, state) ─┬─ Semester ─┬─ AttendanceRu
          │            ├─ ClassSession (date, slotId?, subjectId, status, wentButCancelled, important, note)
          │            ├─ PlannedLeave (from, to, note)
          │            ├─ TeacherLeave (subjectIds, teacher?, from, to)          (ADR 0057)
+         │            ├─ DutyDays (reason, from, to, attended or leave)       (ADR 0061)
+         │            ├─ chill (since, until?) · comeback (from, filled classes) (ADR 0061)
          │            ├─ ClassSwap (classKey → subject actually taught)        (ADR 0057)
          │            ├─ OfficialSnapshot (subjectId, attended, held, asOf)
          │            ├─ ExamSchedule (source: official | senior | past-year, academicYear, semesterRef, uploadedFile)
@@ -351,3 +355,7 @@ Expenses, food, resources, opportunities, career, hostel life, and wellbeing are
 - [x] Exam & vacation prediction with ranges and confidence; trip-home and ticket-booking plan (ADR 0029). Push reminders come with feature 7.
 - [x] Installable PWA (ADR 0032; install option in the menu, ADR 0033) and evening reminder (ADR 0033).
 - [ ] Docs: ADRs for every new choice, agent doc, build log entries.
+
+## Health check (2026-12-26)
+
+Backup file on the Me page, server-side AI limits and security headers ([ADR 0062](../decisions/0062-health-check-limits-headers-backup.md)). Timetable edits count from the day they are made; past attendance stays as marked. PDF timetables are read in both layouts (days down the side or across the top) without AI.

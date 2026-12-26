@@ -6,7 +6,8 @@
  */
 import { useState } from 'react';
 import { addDays, roughWeekRange, type IsoDate, type RoughDate, type RoughWeek } from '@kyakaru/core/calendar';
-import { Button, Field, Segmented, Sheet, inputClass, useConfirm } from '@/components/ui';
+import { Button, Field, Segmented, Sheet, inputClass } from '@/components/ui';
+import { askFirst } from '@/components/ask-first';
 import { localToday } from '@/lib/model';
 import { newId, updateData, useAppData, type StoredEntry } from '@/lib/store';
 
@@ -64,7 +65,6 @@ export function BreaksCard() {
 
 function BreakSheet({ existing, onClose }: { existing: StoredEntry | null; onClose: () => void }) {
   const data = useAppData();
-  const confirm = useConfirm();
   const sem = data.semester;
   const today = localToday();
   const start0 = existing?.from ?? (sem ? addDays(sem.lastTeachingDay, 21) : today);
@@ -89,8 +89,8 @@ function BreakSheet({ existing, onClose }: { existing: StoredEntry | null; onClo
     updateData((d) => ({ ...d, entries: [...d.entries.filter((e) => e.id !== entry.id), entry] }));
     onClose();
   };
-  const remove = () => {
-    if (!existing || !confirm(`Delete “${existing.name || 'Semester break'}”?`)) return;
+  const remove = async () => {
+    if (!existing || !(await askFirst(`Delete “${existing.name || 'Semester break'}”?`))) return;
     updateData((d) => ({ ...d, entries: d.entries.filter((e) => e.id !== existing.id) }));
     onClose();
   };

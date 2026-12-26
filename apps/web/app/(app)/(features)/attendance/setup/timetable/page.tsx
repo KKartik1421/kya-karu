@@ -18,9 +18,10 @@ import {
 } from '@kyakaru/core/calendar';
 import { ExamTimetable } from '@/components/exam-timetable';
 import { Button, Field, PageHeader, Segmented, Sheet, Stepper, Toggle, inputClass } from '@/components/ui';
+import { askFirst } from '@/components/ask-first';
 import { addDays } from '@kyakaru/core/calendar';
 import { localToday } from '@/lib/model';
-import { isActiveSlot, newId, retireSlots, updateData, useAppData, useHydrated, type AppData, type ClassSlot, type Subject } from '@/lib/store';
+import { editSlot, isActiveSlot, newId, resumeSlot, retireSlots, updateData, useAppData, useHydrated, type AppData, type ClassSlot, type Subject } from '@/lib/store';
 
 const DAYS: readonly Weekday[] = [1, 2, 3, 4, 5, 6];
 const short = (d: Weekday) => WEEKDAY_NAMES[d].slice(0, 3);
@@ -144,7 +145,7 @@ function SubjectWeek({ data, onEdit }: { data: AppData; onEdit: (slot: ClassSlot
   const toggle = (subjectId: string, day: Weekday, on: boolean) => {
     if (on) {
       const time = freeTime(data, day);
-      updateData((d) => ({ ...d, slots: [...d.slots, { id: newId('slot'), subjectId, weekday: day, ...time }] }));
+      updateData((d) => ({ ...d, slots: resumeSlot(d, { id: newId('slot'), subjectId, weekday: day, ...time }, localToday()) }));
     } else {
       const ids = new Set(data.slots.filter((s) => s.subjectId === subjectId && s.weekday === day).map((s) => s.id));
       // Past marks stay: the class just stops from today (same as deleting it by day).
@@ -422,11 +423,11 @@ function SlotSheet({
   const periodChips = sortPeriods(data.periods).filter((p) => !p.isBreak && isValidTime(p.start) && isValidTime(p.end));
 
   const save = () => {
-    updateData((d) => ({ ...d, slots: editing ? d.slots.map((s) => (s.id === editing.id ? draft : s)) : [...d.slots, draft] }));
+    updateData((d) => ({ ...d, slots: editing ? editSlot(d, editing.id, draft, localToday()) : [...d.slots, draft] }));
     onClose();
   };
-  const remove = () => {
-    if (!editing || !window.confirm(`Remove ${subject?.name ?? 'this class'} on ${WEEKDAY_NAMES[editing.weekday]} at ${to12h(editing.start)}?`)) return;
+  const remove = async () => {
+    if (!editing || !(await askFirst(`Remove ${subject?.name ?? 'this class'} on ${WEEKDAY_NAMES[editing.weekday]} at ${to12h(editing.start)}?`, 'Yes, remove'))) return;
     updateData((d) => ({ ...d, slots: retireSlots(d, new Set([editing.id]), addDays(localToday(), -1)) }));
     onClose();
   };
@@ -523,6 +524,9 @@ function SlotSheet({
         </Field>
       </div>
 
+      {editing && Object.keys(data.marks).some((k) => k.endsWith(`|${editing.id}`)) && (editing.weekday !== weekday || editing.subjectId !== subjectId) && (
+        <p className="rounded-2xl bg-indigo/10 px-4 py-3 text-sm font-semibold">Counts from now on. Past weeks stay the way you marked them.</p>
+      )}
       {clashWith && (
         <p className="rounded-2xl bg-must/10 px-4 py-3 text-sm font-semibold text-must">
           Overlaps {data.subjects.find((s) => s.id === clashWith.subjectId)?.name ?? 'another class'} ({to12h(clashWith.start)}–{to12h(clashWith.end)}). You can still save it.
@@ -537,13 +541,17 @@ function SlotSheet({
 function CopyDaySheet({ data, from, onClose }: { data: AppData; from: Weekday; onClose: () => void }) {
   const [targets, setTargets] = useState<Weekday[]>([]);
   const [replace, setReplace] = useState(true);
-  const source = data.slots.filter((s) => s.weekday === from);
+  const source = data.slots.filter((s) => s.weekday === from && isActiveSlot(s, localToday()));
   const copy = () => {
     updateData((d) => {
       const today = localToday();
       const replaced = new Set(d.slots.filter((s) => targets.includes(s.weekday) && isActiveSlot(s, today)).map((s) => s.id));
       const kept = replace ? retireSlots(d, replaced, addDays(today, -1)) : d.slots;
-      const copies = targets.flatMap((t) => source.map((s) => ({ ...s, id: newId('slot'), weekday: t })));
+      // Days that already have attendance keep their past weeks; the copies start after them.
+      const copies = targets.flatMap((t) => {
+        const last = kept.filter((s) => replace && s.weekday === t && s.validTo).map((s) => s.validTo!).sort().at(-1);
+        return source.map((s) => ({ ...s, id: newId('slot'), weekday: t, ...(last ? { validFrom: addDays(last, 1) } : {}) }));
+      });
       return { ...d, slots: [...kept, ...copies] };
     });
     onClose();

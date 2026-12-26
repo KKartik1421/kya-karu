@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // A tiny browser stand-in: the tests run in Node.
@@ -65,6 +67,29 @@ describe('device accounts (ADR 0053)', () => {
     const r = acc.signIn('riya@example.com');
     expect(r.movedGuestData).toBe(false);
     expect(storage.getItem('kyakaru:v1')).toBe('"guest"');
+  });
+
+  it('switching only asks for the other account: it never opens it', () => {
+    acc.signIn('rahul@example.com');
+    acc.signOut();
+    const aman = acc.signIn('aman@example.com').account;
+    acc.askSwitch(' Rahul@Example.com');
+    expect(acc.switchAsked()).toBe('rahul@example.com');
+    expect(acc.currentAccount()?.id).toBe(aman.id);
+    expect([...mem.values()].join()).not.toContain('switch');
+    acc.clearSwitch();
+    expect(acc.switchAsked()).toBeNull();
+  });
+
+  it('only the login page may sign in (it checks the password and the code first)', () => {
+    const root = join(import.meta.dirname, '..');
+    const callers = ['app', 'components', 'lib'].flatMap((dir) =>
+      readdirSync(join(root, dir), { recursive: true, encoding: 'utf8' })
+        .filter((f) => /\.tsx?$/.test(f) && !f.endsWith('.test.ts'))
+        .filter((f) => /(?<!function )\bsignIn\b(?=\(|,| })/.test(readFileSync(join(root, dir, f), 'utf8')))
+        .map((f) => `${dir}/${f.replaceAll('\\', '/')}`),
+    );
+    expect(callers).toEqual(['components/login/login-stage.tsx']);
   });
 
   it('refuses a bad email', () => {

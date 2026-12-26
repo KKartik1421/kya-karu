@@ -1,6 +1,7 @@
 'use client';
 
 import { useBrowserBunty } from '@/components/browser-bunty';
+import { DOWNLOAD, TELEGRAM } from '@/lib/edition';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState, useRef } from 'react';
@@ -11,7 +12,6 @@ import {
   recommendDays,
   sessionKey,
   summarise,
-  unmarkedPast,
   type Choice,
   type DayClass,
   type DayRecommendation,
@@ -21,6 +21,8 @@ import {
 } from '@kyakaru/core/attendance';
 import { BOOKING_RULES, WEEKDAY_NAMES, addDays, bookingPlan, classifyDay, to12h, travelDay, weekdayOf, type IsoDate, type PlannedSession } from '@kyakaru/core/calendar';
 import { BuntySettingsSheet } from '@/components/bunty-settings';
+import { DutySheet, dutyEmoji } from '@/components/duty-sheet';
+import { ChillCard, ComebackCard, RoutineList, goChill, goStart } from '@/components/late-start';
 import { Button, HomePill } from '@/components/ui';
 import { VERDICT, buntyPrefs, buntySays, reactionLine, worst } from '@/lib/bunty';
 import { buntySay } from '@/lib/bunty-bus';
@@ -32,8 +34,9 @@ import { nextTripBooking, tripName } from '@/lib/trips';
 import { examPrediction } from '@/lib/exams';
 import { guideSurface } from '@/lib/mascots';
 import { answerLocal, localAsks } from '@/lib/local-holidays';
-import { collegeMin, extraSlotId, isEnded, leaveOn, lenientAim, localToday, planningInputs, swappedFrom, teacherLeavesOn, useModel, type AttendanceModel } from '@/lib/model';
-import { isActiveSlot, newId, updateData, useAppData, useHydrated, type AppData, type BuntyLang, type StoredEntry } from '@/lib/store';
+import { collegeMin, dutyOn, extraSlotId, isChill, isEnded, leaveOn, lenientAim, localToday, pastUnmarked, planningInputs, swappedFrom, teacherLeavesOn, useModel, type AttendanceModel } from '@/lib/model';
+import { isActiveSlot, newId, readData, updateData, useAppData, useHydrated, type AppData, type BuntyLang, type StoredEntry } from '@/lib/store';
+import { undoChange } from '@/lib/undo';
 
 type Mark = Exclude<SessionStatus, 'unmarked'>;
 
@@ -80,7 +83,7 @@ export default function AttendancePage() {
         <div>
           <HomePill className="mb-3" />
           <p className="text-[10px] font-bold tracking-[.3em] text-mute uppercase">Attendance · with {bunty.name}</p>
-          <h1 className="text-[40px] leading-none font-black uppercase [font-stretch:125%]">{date === today ? 'Today' : date < today ? 'Back then' : 'Ahead'}</h1>
+          <h1 className="text-[34px] leading-none font-black whitespace-nowrap uppercase sm:text-[40px] [font-stretch:125%]">{date === today ? 'Today' : date < today ? 'Back then' : 'Ahead'}</h1>
         </div>
         <Link
           href="/attendance/setup"
@@ -93,12 +96,29 @@ export default function AttendancePage() {
 
       {!model.ready ? (
         <SetupPrompt data={data} />
-      ) : (
+      ) : isChill(data, today) ? (
         <div className="space-y-5 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:items-start lg:gap-8 lg:space-y-0">
           <div className="space-y-5 lg:sticky lg:top-10">
-            <Overall model={model} data={data} />
-            <BuntyWeek plan={plan} model={model} data={data} today={today} date={date} onPick={setDate} />
+            <ChillCard data={data} today={today} />
             <Tools data={data} model={model} />
+          </div>
+          <div className="space-y-5">
+            <DateStrip date={date} today={today} model={model} data={data} onPick={setDate} />
+            <RoutineList key={date} date={date} model={model} data={data} />
+          </div>
+        </div>
+      ) : (
+        // On a phone the day's classes come right after the numbers, before the workspace and tools.
+        <div className="flex flex-col gap-5 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:items-start lg:gap-8">
+          <div className="contents lg:sticky lg:top-10 lg:block lg:space-y-5">
+            <div className="space-y-5">
+              <Overall model={model} data={data} />
+              <ComebackCard data={data} model={model} today={today} />
+            </div>
+            <div className="order-1 space-y-5">
+              <BuntyWeek plan={plan} model={model} data={data} today={today} date={date} onPick={setDate} />
+              <Tools data={data} model={model} />
+            </div>
           </div>
           <div className="space-y-5">
             <LocalAsk data={data} today={today} />
@@ -184,10 +204,11 @@ function Overall({ model, data }: { model: AttendanceModel; data: AppData }) {
 }
 
 function ForgotNudge({ model, data, today, onJump }: { model: AttendanceModel; data: AppData; today: IsoDate; onJump: (d: IsoDate) => void }) {
-  const missing = unmarkedPast(model.sessions, data.marks, today);
+  const missing = pastUnmarked(model, data, today);
+  const en = buntyPrefs(data).lang === 'english';
   if (missing.length === 0) return null;
   const first = missing[0]!.date;
-  return (
+  const nudge = (
     <button
       style={{ '--i': 2 } as React.CSSProperties}
       onClick={() => onJump(first)}
@@ -199,6 +220,22 @@ function ForgotNudge({ model, data, today, onJump }: { model: AttendanceModel; d
       </span>
       <span className="text-xs font-bold tracking-wider uppercase">Fix →</span>
     </button>
+  );
+  if (missing.length < 10) return nudge;
+  // Weeks with nothing marked: probably wasn't going (ADR 0061).
+  const chip = 'flex-1 rounded-full px-3 py-2.5 text-[11px] font-black transition-transform duration-300 hover:-translate-y-0.5 active:scale-95';
+  return (
+    <div className="space-y-2">
+      {nudge}
+      <div className="flex gap-2">
+        <button type="button" onClick={() => goStart(today, en)} className={`${chip} bg-indigo text-white`}>
+          🚀 {en ? 'Didn’t go. Starting today' : 'Nahi gaya tha, aaj se start'}
+        </button>
+        <button type="button" onClick={() => goChill(en)} className={`${chip} bg-ink/8`}>
+          😴 {en ? 'Not going. Chill mode' : 'Jaana nahi, chill mode'}
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -283,7 +320,9 @@ function DayView({ date, today, model, data, marked, plan }: { date: IsoDate; to
   const lang = buntyPrefs(data).lang;
   // Bunty's suggestion for each class not marked yet: from the week plan, or this day alone further ahead.
   const planned = plan.days.find((d) => d.date === date);
-  const dayRec = useMemo(() => dayRecommendation(model, data, date, today, sessions.filter((s) => !markOf(s)), planned?.recommendation), [model, data, date, today, planned]);
+  const duty = dutyOn(data, date);
+  const [dutyOpen, setDutyOpen] = useState(false);
+  const dayRec = useMemo(() => dayRecommendation(model, data, date, today, duty ? [] : sessions.filter((s) => !markOf(s)), planned?.recommendation), [model, data, date, today, planned]);
   const verdictOf = (s: PlannedSession): Verdict | undefined => dayRec?.classes.find((c) => c.classId === s.slotId)?.verdict;
   const withAdvice = (advice: AppData['advice'], s: PlannedSession, m: Mark | null) => {
     const key = sessionKey(s.date, s.slotId);
@@ -302,11 +341,11 @@ function DayView({ date, today, model, data, marked, plan }: { date: IsoDate; to
       else important[key] = true;
       return { ...d, important };
     });
-  const restore = (previous: AppData['marks']) => () => updateData((d) => ({ ...d, marks: previous }));
-  const tell = (r: SubjectReaction | undefined | null, previous: AppData['marks']) => {
+  const tell = (r: SubjectReaction | undefined | null, before: AppData) => {
     if (!r) return;
     const line = reactionLine(r.reaction, r.name, lang);
-    buntySay(line, line.tone === 'danger' || line.tone === 'warn' ? { action: { label: lang === 'english' ? 'Undo' : 'Undo kar', run: restore(previous) } } : {});
+    const after = readData();
+    buntySay(line, line.tone === 'danger' || line.tone === 'warn' ? { action: { label: lang === 'english' ? 'Undo' : 'Undo kar', run: () => updateData((d) => undoChange(before, after, d)) } } : {});
   };
   const [swapOpen, setSwapOpen] = useState<string | null>(null);
   const away = teacherLeavesOn(data, date);
@@ -328,7 +367,7 @@ function DayView({ date, today, model, data, marked, plan }: { date: IsoDate; to
         900,
       );
     }
-    const previous = data.marks;
+    const before = readData();
     updateData((d) => {
       const marks = { ...d.marks };
       const key = sessionKey(s.date, s.slotId);
@@ -336,11 +375,11 @@ function DayView({ date, today, model, data, marked, plan }: { date: IsoDate; to
       else marks[key] = m;
       return { ...d, marks, advice: withAdvice(d.advice, s, m) };
     });
-    tell(reaction, previous);
+    tell(reaction, before);
   };
   const markAll = (m: Mark) => {
     const reactions = sessions.map((s) => reactionForMark(data, model, s, m, today)).filter((r): r is SubjectReaction => r !== null);
-    const previous = data.marks;
+    const before = readData();
     updateData((d) => {
       const marks = { ...d.marks };
       let advice = d.advice;
@@ -350,7 +389,7 @@ function DayView({ date, today, model, data, marked, plan }: { date: IsoDate; to
       }
       return { ...d, marks, advice };
     });
-    tell(worst(reactions), previous);
+    tell(worst(reactions), before);
   };
 
   if (sessions.length === 0) {
@@ -366,7 +405,7 @@ function DayView({ date, today, model, data, marked, plan }: { date: IsoDate; to
     );
   }
 
-  const canPlan = date >= today && sessions.some((s) => !markOf(s));
+  const canPlan = date >= today && !duty && sessions.some((s) => !markOf(s));
   const plannerModel = { ...model, inputs: planned ? { ...planned.before } : planningInputs(model, date) };
   const trip = leaveOn(data, date);
 
@@ -381,6 +420,21 @@ function DayView({ date, today, model, data, marked, plan }: { date: IsoDate; to
           <span className="text-xs font-bold tracking-wider uppercase">Edit →</span>
         </Link>
       )}
+      {duty && (
+        <button type="button" onClick={() => setDutyOpen(true)} className="flex w-full items-center gap-3 rounded-[20px] bg-skip/12 px-4 py-3 text-left text-sm transition-transform animate-rise hover:-translate-y-0.5">
+          <span className="text-2xl animate-bob">{dutyEmoji(duty.name)}</span>
+          <span className="flex-1">
+            <b>{duty.name}</b>:{' '}
+            {duty.credit === 'attended'
+              ? date <= today
+                ? lang === 'english' ? 'attendance given for this day.' : 'is din ki attendance mil gayi.'
+                : lang === 'english' ? 'attendance will be given. Nothing to decide.' : 'attendance milegi. Kuch decide nahi karna.'
+              : lang === 'english' ? 'these classes go in as leave.' : 'ye classes leave mein.'}
+          </span>
+          <span className="text-xs font-bold tracking-wider uppercase">{lang === 'english' ? 'Edit' : 'Badlo'} →</span>
+        </button>
+      )}
+      {dutyOpen && <DutySheet initial={duty ? { id: duty.id } : { from: date }} onClose={() => setDutyOpen(false)} />}
       {away.length > 0 && <TeacherAwayNote data={data} away={away} />}
       {canPlan && <Planner key={sessions.map((s) => (isImportant(s) ? 1 : 0)).join("")} sessions={sessions.filter((s) => !markOf(s))} model={plannerModel} data={data} />}
 
@@ -514,7 +568,7 @@ function DayView({ date, today, model, data, marked, plan }: { date: IsoDate; to
             </Button>
           </div>
         )}
-        <DayChange date={date} today={today} info={info} data={data} hasClasses onWorkshop={() => markAll('excused')} />
+        <DayChange date={date} today={today} info={info} data={data} hasClasses {...(duty ? {} : { onDuty: () => setDutyOpen(true) })} />
         <ExtraClassButton date={date} data={data} lang={lang} />
       </div>
     </section>
@@ -1116,7 +1170,7 @@ function BuntyWeek({ plan: full, model, data, today, date, onPick }: { plan: Day
  * Anything can happen on a day (ADR 0041): the college shuts, a Saturday gets a class, you're
  * at a workshop. Changes made here are one-day calendar entries ("today-…") and can be changed back.
  */
-function DayChange({ date, today, info, data, hasClasses, onWorkshop }: { date: IsoDate; today: IsoDate; info: ReturnType<typeof classifyDay>; data: AppData; hasClasses: boolean; onWorkshop?: () => void }) {
+function DayChange({ date, today, info, data, hasClasses, onDuty }: { date: IsoDate; today: IsoDate; info: ReturnType<typeof classifyDay>; data: AppData; hasClasses: boolean; onDuty?: () => void }) {
   const [picking, setPicking] = useState(false);
   const en = buntyPrefs(data).lang === 'english';
   const mine = data.entries.find((e) => e.id.startsWith('today-') && e.from === date && e.to === date);
@@ -1182,9 +1236,9 @@ function DayChange({ date, today, info, data, hasClasses, onWorkshop }: { date: 
       >
         🪔 {en ? 'Holiday' : 'Chhutti thi'}
       </button>
-      {onWorkshop && date <= today && (
-        <button type="button" onClick={onWorkshop} className={`${chip} flex-1 justify-center bg-indigo/10 text-indigo hover:bg-indigo hover:text-white`}>
-          🎓 {en ? 'Workshop / duty' : 'Workshop / duty'}
+      {onDuty && (
+        <button type="button" onClick={onDuty} className={`${chip} flex-1 justify-center bg-indigo/10 text-indigo hover:bg-indigo hover:text-white`}>
+          🎓 {en ? 'Attendance given' : 'Attendance milegi'}
         </button>
       )}
     </div>
@@ -1203,7 +1257,9 @@ function Planner({ sessions, model, data }: { sessions: PlannedSession[]; model:
   const date = sessions[0]?.date;
   const saved = date ? data.dayPlans?.[date] : undefined;
   // A plan said to Bunty ("sirf third class jaunga") or tapped earlier wins over his suggestion.
-  const [choices, setChoicesState] = useState<Record<string, Choice>>(() => ({ ...Object.fromEntries(rec.classes.map((c) => [c.classId, c.recommend])), ...saved }));
+  const [picked, setChoicesState] = useState<Record<string, Choice>>(() => ({ ...Object.fromEntries(rec.classes.map((c) => [c.classId, c.recommend])), ...saved }));
+  // A class unmarked after this opened has no pick yet: Bunty's suggestion fills in.
+  const choices: Record<string, Choice> = { ...Object.fromEntries(rec.classes.map((c) => [c.classId, c.recommend])), ...picked };
   const latest = useRef(choices);
   latest.current = choices;
   const setChoices = (next: Record<string, Choice> | ((x: Record<string, Choice>) => Record<string, Choice>)) => {
@@ -1402,9 +1458,9 @@ function OutsideApp({ data }: { data: AppData }) {
   ];
   return (
     <div className="space-y-2 pt-1">
-      <p className="text-[10px] font-bold tracking-[.3em] text-mute uppercase">Bunty bahar bhi · outside the app</p>
-      <div className="grid grid-cols-2 gap-2.5">
-        {cards.map((c, i) => (
+      <p className="text-[10px] font-bold tracking-[.3em] text-mute uppercase">Bunty outside the app</p>
+      <div className={`grid gap-2.5 ${DOWNLOAD ? '' : 'grid-cols-2'}`}>
+        {cards.filter((c) => !DOWNLOAD || c.href === '/attendance/telegram').map((c, i) => (
           <Link
             key={c.href}
             href={c.href}
@@ -1453,20 +1509,22 @@ function Tools({ data, model }: { data: AppData; model: AttendanceModel }) {
   const modeLabel = prefs.mode === 'active' ? 'Always watching' : prefs.mode === 'asked' ? 'Only when asked' : 'Paused';
   return (
     <section style={{ '--i': 2 } as React.CSSProperties} className="space-y-2.5">
-      <Link
-        href="/attendance/graph"
-        className="group flex items-center gap-3 rounded-[22px] bg-indigo p-4 text-white shadow-[0_14px_34px_rgb(91_61_245/0.3)] transition-all duration-500 hover:-translate-y-0.5"
-      >
-        <svg width="44" height="28" viewBox="0 0 44 28" aria-hidden className="shrink-0">
-          <path d="M2 22 L12 16 L20 19 L30 8 L42 4" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" pathLength={1} strokeDasharray="1" className="animate-[draw_1.2s_ease-out_both]" />
-          <line x1="2" x2="42" y1="12" y2="12" stroke="white" strokeOpacity=".45" strokeDasharray="3 3" />
-        </svg>
-        <span className="flex-1">
-          <span className="block text-lg leading-none font-black uppercase [font-stretch:120%]">Semester graph</span>
-          <span className="text-xs text-white/70">Your rate vs your target, week by week</span>
-        </span>
-        <span className="text-xl transition-transform group-hover:translate-x-1">→</span>
-      </Link>
+      {!isChill(data, localToday()) && (
+        <Link
+          href="/attendance/graph"
+          className="group flex items-center gap-3 rounded-[22px] bg-indigo p-4 text-white shadow-[0_14px_34px_rgb(91_61_245/0.3)] transition-all duration-500 hover:-translate-y-0.5"
+        >
+          <svg width="44" height="28" viewBox="0 0 44 28" aria-hidden className="shrink-0">
+            <path d="M2 22 L12 16 L20 19 L30 8 L42 4" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" pathLength={1} strokeDasharray="1" className="animate-[draw_1.2s_ease-out_both]" />
+            <line x1="2" x2="42" y1="12" y2="12" stroke="white" strokeOpacity=".45" strokeDasharray="3 3" />
+          </svg>
+          <span className="flex-1">
+            <span className="block text-lg leading-none font-black uppercase [font-stretch:120%]">Semester graph</span>
+            <span className="text-xs text-white/70">Your rate vs your target, week by week</span>
+          </span>
+          <span className="text-xl transition-transform group-hover:translate-x-1">→</span>
+        </Link>
+      )}
       {booking && booking.plan.daysUntil <= 21 && (
         <Link
           href={`/attendance/leave?trip=${booking.trip.id}`}
@@ -1504,7 +1562,7 @@ function Tools({ data, model }: { data: AppData; model: AttendanceModel }) {
           </Link>
         ))}
       </div>
-      <OutsideApp data={data} />
+      {TELEGRAM && <OutsideApp data={data} />}
       <button
         onClick={() => setSettings(true)}
         style={guideSurface('bunty')}

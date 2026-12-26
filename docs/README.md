@@ -16,6 +16,7 @@
 | [03-tech-stack.md](03-tech-stack.md) | The stack, links to the ADRs that chose it, how new tech is added |
 | [04-project-structure.md](04-project-structure.md) | Folder layout and dependency rules |
 | [05-workflows.md](05-workflows.md) | Setup, everyday commands, how to add features/numbers/tech |
+| [launch-setup.md](launch-setup.md) | Launch steps only the founder can do: accounts, hosting, keys |
 | [adding-a-feature.md](adding-a-feature.md) | Checklist for plugging in any new feature |
 
 Planned, written as the work happens:

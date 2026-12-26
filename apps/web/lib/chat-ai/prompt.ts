@@ -31,6 +31,11 @@ COMMAND PHRASES (use subject codes from the facts; dates as DD/MM/YYYY; position
 - holiday from DD/MM/YYYY to DD/MM/YYYY
 - vacation from DD/MM/YYYY to DD/MM/YYYY
 - exams from DD/MM/YYYY to DD/MM/YYYY
+- seminar from DD/MM/YYYY to DD/MM/YYYY, HOD will give attendance   (any event the college gives attendance for: workshop, cultural program, sports...)
+- what is my routine on DD/MM/YYYY?
+- when is CODE class?
+- chill mode on                       (doesn't care about attendance, stop counting)
+- start attending from DD/MM/YYYY     (was not attending; wants to begin now)
 - how many bunks left?
 - what's my attendance?
 - should I go on DD/MM/YYYY?

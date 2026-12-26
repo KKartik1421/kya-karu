@@ -13,11 +13,13 @@ import { PageHeader } from '@/components/ui';
 import { buntyPrefs, type Tone } from '@/lib/bunty';
 import { AiKeySheet } from '@/components/ai-key-sheet';
 import { chatAiUsedToday, countChatAi, ownKeyForRequest, useSavedKey } from '@/lib/ai-key';
+import { DOWNLOAD } from '@/lib/edition';
 import { EXAMPLES, buntyReply, chatFacts, replyLanguage, runAiReply, type ChatReply } from '@/lib/bunty-chat';
 import type { AiReply, ChatError, ChatReader } from '@/lib/chat-ai/schema';
 import { announceMarks, changedMarks, micProblem, recognizer, speechLang, type Recognizer } from '@/lib/bunty-voice';
 import { localToday, useModel } from '@/lib/model';
-import { readData, replaceData, updateData, useAppData, useHydrated, type AppData, type BuntyLang } from '@/lib/store';
+import { readData, updateData, useAppData, useHydrated, type AppData, type BuntyLang } from '@/lib/store';
+import { undoChange } from '@/lib/undo';
 
 interface ChatMessage {
   readonly id: string;
@@ -144,7 +146,7 @@ function Chat({ data }: { data: AppData }) {
   const [keySheet, setKeySheet] = useState(false);
   const savedKey = useSavedKey();
   const [aiUsed, setAiUsed] = useState(() => chatAiUsedToday(today));
-  const snapshots = useRef(new Map<string, AppData>());
+  const snapshots = useRef(new Map<string, { before: AppData; after: AppData }>());
   const rec = useRef<Recognizer | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const opened = useRef(false);
@@ -184,7 +186,7 @@ function Chat({ data }: { data: AppData }) {
     const target = targetId ?? [...messages].reverse().find((m) => m.undoable && !m.undone && snapshots.current.has(m.id))?.id;
     const snap = target ? snapshots.current.get(target) : undefined;
     if (!target || !snap) return false;
-    replaceData(snap);
+    updateData((d) => undoChange(snap.before, snap.after, d));
     snapshots.current.delete(target);
     setMessages((x) => {
       const next = x.map((m) => (m.id === target ? { ...m, undone: true, undoable: false } : m));
@@ -228,8 +230,8 @@ function Chat({ data }: { data: AppData }) {
   const show = (reply: ChatReply, before: AppData, extra: Partial<ChatMessage> = {}) => {
     const msgId = id();
     if (reply.change) {
-      snapshots.current.set(msgId, before);
       updateData(reply.change);
+      snapshots.current.set(msgId, { before, after: readData() });
       announceMarks(changedMarks(before, readData()));
     }
     setMessages((x) => {
@@ -381,7 +383,7 @@ function Chat({ data }: { data: AppData }) {
   const face = [...messages].reverse().find((m) => m.from === 'bunty')?.tone ?? 'ok';
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <main className="mx-auto max-w-2xl">
       <PageHeader
         back="/attendance"
         eyebrow="Bunty · attendance guide"
@@ -462,7 +464,7 @@ function Chat({ data }: { data: AppData }) {
           </div>
         )}
         <p className="mb-1.5 px-1 text-[10px] font-bold tracking-[.2em] text-mute uppercase">
-          {savedKey ? '🔑 Your own AI key · no daily limit' : `✨ ${Math.max(0, DAILY - aiUsed)} of ${DAILY} AI chats left today · phrases unlimited`}
+          {savedKey ? '🔑 Your own AI key · no daily limit' : DOWNLOAD ? '✨ Phrases are free and unlimited · AI needs your own key' : `✨ ${Math.max(0, DAILY - aiUsed)} of ${DAILY} AI chats left today · phrases unlimited`}
         </p>
         <div className="-mx-1 mb-2 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
           {quick.map((q) => (
@@ -520,7 +522,7 @@ function Chat({ data }: { data: AppData }) {
 
       {keySheet && <AiKeySheet onClose={() => setKeySheet(false)} />}
       {guideOpen && <GuideSheet lang={prefs.lang} onPick={(p) => { setGuideOpen(false); send(p); }} onClose={() => setGuideOpen(false)} />}
-    </div>
+    </main>
   );
 }
 

@@ -8,11 +8,14 @@
     "build": "next build",
     "start": "next start --port 3000",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "download:build": "node --env-file=download.env node_modules/next/dist/bin/next build",
+    "download:start": "node --env-file=download.env node_modules/next/dist/bin/next start --port 3002 --hostname 127.0.0.1"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",
     "@kyakaru/core": "workspace:*",
+    "@tesseract.js-data/eng": "1.0.0",
     "lenis": "~1.3.32",
     "mammoth": "^1.13.1",
     "next": "16.5.3",
@@ -20,6 +23,7 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "read-excel-file": "^9.3.29",
+    "tesseract.js": "7.0.0",
     "uqr": "0.1.3",
     "zod": "^4.6.7"
   },

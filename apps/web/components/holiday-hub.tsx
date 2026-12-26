@@ -8,6 +8,7 @@
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { DutySheet, dutyEmoji, type DutyDraft } from '@/components/duty-sheet';
 import { TeacherLeaveSheet, type TeacherLeaveDraft } from '@/components/teacher-leave-sheet';
 import { WEEKDAY_NAMES, addDays, compareDates, weekdayOf, type IsoDate } from '@kyakaru/core/calendar';
 import { afterExams } from '@/components/exams-card';
@@ -29,7 +30,7 @@ export interface AddOptions {
   readonly name?: string;
 }
 
-type Tab = 'all' | 'exams' | 'breaks' | 'home' | 'off' | 'local' | 'teacher';
+type Tab = 'all' | 'exams' | 'breaks' | 'home' | 'off' | 'local' | 'teacher' | 'duty';
 const TABS: { id: Tab; emoji: string; label: string; does: string }[] = [
   { id: 'all', emoji: '📅', label: 'All', does: 'Everything coming up, in date order.' },
   { id: 'exams', emoji: '📝', label: 'Exams', does: 'Mid-sems, end-sems, lab exams. No classes count on these days. Set and changed in Dates & target.' },
@@ -37,6 +38,7 @@ const TABS: { id: Tab; emoji: string; label: string; does: string }[] = [
   { id: 'home', emoji: '🏠', label: 'Home trips', does: 'Going home: after a mid-sem, after end-sems, or any dates. Bunty says how long you can stay.' },
   { id: 'off', emoji: '🎒', label: 'Days off', does: 'Your own days off and trips: a wedding, a hike, a fest. Classes still happen, so they count as bunks.' },
   { id: 'local', emoji: '📌', label: 'Local holidays', does: 'Holidays not on the national list. Name optional. Bunty asks about them again next year.' },
+  { id: 'duty', emoji: '🎓', label: 'Attendance given', does: 'Seminar, workshop, cultural program, sports, anything: the HOD gives attendance for these days, so your classes count as attended.' },
   { id: 'teacher', emoji: '👨‍🏫', label: 'Teacher on leave', does: 'A teacher is away for some days: only their subjects’ classes don’t happen, so they don’t count. Everything else stays the same.' },
 ];
 
@@ -69,6 +71,7 @@ export function HolidayHub({ onEdit, onAdd }: { onEdit: (id: string) => void; on
     const from = params.get('from');
     return sub ? { subjectIds: [sub], ...(from && /^\d{4}-\d{2}-\d{2}$/.test(from) ? { from } : {}) } : null;
   });
+  const [dutyDraft, setDutyDraft] = useState<DutyDraft | null>(null);
   const sem = data.semester;
   if (!sem) return null;
 
@@ -133,10 +136,25 @@ export function HolidayHub({ onEdit, onAdd }: { onEdit: (id: string) => void; on
       act: () => setTeacherDraft({ id: l.id }),
     });
   }
+  for (const x of data.duties ?? []) {
+    rows.push({
+      key: x.id,
+      tab: 'duty',
+      icon: dutyEmoji(x.name),
+      title: x.name,
+      from: x.from,
+      to: x.to,
+      tag: x.credit === 'attended' ? { label: x.to <= today ? 'attended ✓' : 'attended', cls: 'bg-skip/25 text-skip' } : { label: 'leave', cls: 'bg-white/15 text-white' },
+      action: 'Change',
+      act: () => setDutyDraft({ id: x.id }),
+    });
+  }
   rows.sort((a, b) => a.from.localeCompare(b.from));
-  const shown = tab === 'all' ? rows : rows.filter((r) => r.tab === tab);
+  // Past ones stay in their own tab, so attendance already given can still be changed.
+  const coming = rows.filter((r) => r.to >= today);
+  const shown = tab === 'all' ? coming : rows.filter((r) => r.tab === tab);
   const meta = TABS.find((t) => t.id === tab)!;
-  const count = (t: Tab) => (t === 'all' ? rows.length : rows.filter((r) => r.tab === t).length);
+  const count = (t: Tab) => (t === 'all' ? coming.length : rows.filter((r) => r.tab === t).length);
 
   return (
     <section className="overflow-hidden rounded-[26px] bg-ink p-4 text-white shadow-[0_18px_40px_rgb(11_11_11/0.18)]">
@@ -204,9 +222,11 @@ export function HolidayHub({ onEdit, onAdd }: { onEdit: (id: string) => void; on
         {(tab === 'all' || tab === 'breaks') && <Pill href="/attendance/setup/semester#breaks">🏖️ Breaks in Dates &amp; target ↗</Pill>}
         {(tab === 'all' || tab === 'off') && <Pill onClick={() => onAdd('leave', addDays(today, 1))}>+ Day off / trip</Pill>}
         {(tab === 'all' || tab === 'local') && <Pill onClick={() => onAdd('local', today >= sem.start ? today : sem.start)}>+ Local holiday</Pill>}
+        {(tab === 'all' || tab === 'duty') && <Pill onClick={() => setDutyDraft({ from: today >= sem.start ? today : sem.start })}>+ 🎓 Attendance given</Pill>}
         {(tab === 'all' || tab === 'teacher') && <Pill onClick={() => setTeacherDraft({ from: today >= sem.start ? today : sem.start })}>+ 👨‍🏫 Teacher on leave</Pill>}
         {tab === 'all' && <Pill onClick={() => setTab('home')}>🏠 Plan a home trip</Pill>}
       </div>
+      {dutyDraft && <DutySheet key={dutyDraft.id ?? 'new'} initial={dutyDraft} onClose={() => setDutyDraft(null)} />}
       {teacherDraft && <TeacherLeaveSheet key={teacherDraft.id ?? 'new'} initial={teacherDraft} onClose={() => setTeacherDraft(null)} />}
     </section>
   );

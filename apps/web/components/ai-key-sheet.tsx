@@ -55,7 +55,7 @@ export function AiKeySheet({ onClose }: { onClose: () => void }) {
       }
     >
       <p className="text-sm leading-relaxed text-mute">
-        With <b className="text-ink">your own AI key</b>, Bunty reads timetable photos and chats with no daily limit, and you can talk to him about anything. It uses
+        Photos are read free on your phone. <b className="text-ink">Your own AI key</b> is the backup for messy ones, and it lets you talk to Bunty about anything. It uses
         your key, not KYA KARU&apos;s. These are small jobs: a free Gemini key is usually enough.
       </p>
 
@@ -87,6 +87,23 @@ export function AiKeySheet({ onClose }: { onClose: () => void }) {
       </div>
       <p className="text-xs leading-relaxed text-mute">{p.note}</p>
 
+      {/* The guide: how to get this AI's key, one step at a time */}
+      <ol key={provider} className="space-y-3 rounded-[22px] bg-white/60 p-4">
+        {p.steps.map((s, i) => (
+          <li key={s} style={{ animationDelay: `${i * 90}ms` }} className="flex animate-[pop_.45s_ease-out_both] items-start gap-3 text-sm">
+            <span className="grid size-7 shrink-0 place-items-center rounded-full bg-indigo text-xs font-black text-white">{i + 1}</span>
+            <span className="pt-0.5">
+              {s}
+              {i === 0 && (
+                <a href={p.keyUrl} target="_blank" rel="noreferrer" className="mt-2 block w-fit rounded-full bg-ink px-4 py-2 text-xs font-black text-white transition-transform hover:-translate-y-0.5">
+                  Open {p.label} ↗
+                </a>
+              )}
+            </span>
+          </li>
+        ))}
+      </ol>
+
       <label className="block space-y-1.5">
         <span className="text-[10px] font-bold tracking-[.3em] text-mute uppercase">Your {p.label} API key</span>
         <span className="flex gap-2">
@@ -105,10 +122,6 @@ export function AiKeySheet({ onClose }: { onClose: () => void }) {
         </span>
         {trimmed !== '' && !keyOk && <span className="text-xs text-must">That doesn&apos;t look like a key. Copy it again without spaces.</span>}
       </label>
-      <a href={p.keyUrl} target="_blank" rel="noreferrer" className="inline-block text-sm font-bold text-indigo underline-offset-4 hover:underline">
-        Get a {p.label} key ↗
-      </a>
-
       <details className="rounded-2xl bg-white/50 px-4 py-3 text-sm">
         <summary className="cursor-pointer font-bold">More options</summary>
         <label className="mt-3 block space-y-1.5">
@@ -120,7 +133,7 @@ export function AiKeySheet({ onClose }: { onClose: () => void }) {
           <input type="checkbox" className="mt-1 size-4 accent-indigo" checked={first} onChange={(e) => setFirst(e.target.checked)} />
           <span>
             <b>Always use my key first</b>
-            <span className="block text-xs text-mute">Otherwise KYA KARU&apos;s own reader is used while it&apos;s on, and your key only when it isn&apos;t.</span>
+            <span className="block text-xs text-mute">Otherwise your phone&apos;s free reader tries first, and your key only when it can&apos;t.</span>
           </span>
         </label>
       </details>

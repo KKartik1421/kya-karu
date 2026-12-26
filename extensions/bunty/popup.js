@@ -32,7 +32,6 @@ async function render() {
           if (x.id.startsWith('trip@')) li.className = 'urgent';
           const b = document.createElement('b');
           b.textContent = titleOf(x, s);
-          const s = document.createElement('span');
           const sub = document.createElement('span');
           sub.textContent = `${when(timeOf(x, s))} · ${x.body}`;
           li.append(b, sub);

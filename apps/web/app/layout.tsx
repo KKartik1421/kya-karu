@@ -10,6 +10,7 @@ const mukta = Mukta({
   subsets: ['devanagari', 'latin'],
   weight: ['500', '700', '800'],
   variable: '--font-mukta',
+  preload: false, // ~240 KB: fetched only by pages that show Hindi
   display: 'swap',
 });
 

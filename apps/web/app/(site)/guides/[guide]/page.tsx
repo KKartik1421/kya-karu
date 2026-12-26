@@ -11,6 +11,7 @@ import { SiteFooter } from '@/components/site/site-footer';
 import { SiteFx } from '@/components/site/site-fx';
 import { SiteMotion } from '@/components/site/site-motion';
 import { REEL_VISUALS } from '@/components/site/reel-visuals';
+import { forEdition } from '@/lib/edition';
 import { GUIDE_PROFILES } from '@/lib/guide-profiles';
 import { GUIDE_COLORS, GUIDE_MEDIA } from '@/lib/mascots';
 
@@ -30,7 +31,7 @@ const SHERU_HIGHLIGHTS = ['One chat for all of hostel life', 'A morning brief: c
 function squad(): Entry[] {
   return [
     { guide: SHERU, role: 'Leads the squad', highlights: SHERU_HIGHLIGHTS, live: false, badge: 'Leader' },
-    ...visibleFeatures().map((f) => ({
+    ...visibleFeatures().map((f) => forEdition(f)).map((f) => ({
       guide: f.guide,
       feature: f,
       role: f.name,

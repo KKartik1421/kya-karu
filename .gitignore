@@ -6,7 +6,13 @@ dist/
 .DS_Store
 .vite/
 .next/
+.next-download/
 .turbo/
+.wrangler/
+.dev.vars
 coverage/
 *.tsbuildinfo
 next-env.d.ts
+
+# Copied from node_modules by next.config.ts (ADR 0063)
+apps/web/public/ocr/

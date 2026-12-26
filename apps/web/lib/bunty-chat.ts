@@ -6,8 +6,6 @@
  */
 import {
   bestDaysOff,
-  leaveImpact,
-  leaveSessions,
   planDay,
   recommendDay,
   resolveMarks,
@@ -23,13 +21,15 @@ import {
   type Intent,
   type MarkStatus,
 } from '@kyakaru/core/attendance';
-import { BOOKING_RULES, WEEKDAY_NAMES, addDays, bookingPlan, classifyDay, travelDay, weekdayOf, type IsoDate } from '@kyakaru/core/calendar';
+import { BOOKING_RULES, WEEKDAY_NAMES, addDays, bookingPlan, classifyDay, to12h, travelDay, weekdayOf, type IsoDate } from '@kyakaru/core/calendar';
 import { buntyPrefs, buntySays, type Tone } from './bunty';
-import { buildModel, countsInOverall, overallTarget, planningInputs, subjectTarget, type AttendanceModel } from './model';
+import { buildModel, countsInOverall, dutyOn, isChill, overallTarget, planningInputs, subjectTarget, type AttendanceModel } from './model';
 import type { AiReply, ChatFacts } from './chat-ai/schema';
 import { examPrediction, nextExamKind } from './exams';
+import { impactOf } from './trip-impact';
+import { addDuty, comebackPlan, startAttending, startChill } from './time-away';
 import { nextTripBooking, tripName } from './trips';
-import { newId, type AppData, type BuntyLang, type StoredEntry, type TeacherLeave } from './store';
+import { isActiveSlot, newId, type AppData, type BuntyLang, type StoredEntry, type TeacherLeave } from './store';
 
 export interface ChatReply {
   readonly intent: Intent['kind'] | 'wellbeing' | 'off-topic' | 'ai';
@@ -121,8 +121,8 @@ function say(key: string, lang: BuntyLang, rng: Rng, vars: Record<string, string
 }
 
 export const EXAMPLES: Record<BuntyLang, readonly string[]> = {
-  hinglish: ['aaj sir nahi aaye', 'sab classes gaya', 'pehli do nahi gaya, baaki gaya', 'sirf third class jaunga', '25 ko local holiday hai', 'kitne bunk bache?', 'kal jaun?', '25 se 28 ghar ja sakta hoon?', 'aaj DBMS ki jagah OS hua', 'OS ka syllabus khatam', 'Sharma sir 2 hafte chhutti pe hain'],
-  english: ['no class today', 'went to all classes', 'missed the first two, attended the rest', "I'll only go to the third class", '25th is a local holiday', 'how many bunks left?', 'should I go tomorrow?', 'can I go home from 25th to 28th?', 'OS happened instead of DBMS today', 'OS syllabus is over', 'Sharma sir is on leave for 2 weeks'],
+  hinglish: ['aaj sir nahi aaye', 'sab classes gaya', 'pehli do nahi gaya, baaki gaya', 'sirf third class jaunga', '25 ko local holiday hai', 'kitne bunk bache?', 'kal jaun?', '25 se 28 ghar ja sakta hoon?', 'aaj DBMS ki jagah OS hua', 'OS ka syllabus khatam', 'Sharma sir 2 hafte chhutti pe hain', 'aaj ka routine kya hai?', '7 din seminar hai, HOD attendance denge', 'chill mode on', 'aaj se class start kar raha hoon'],
+  english: ['no class today', 'went to all classes', 'missed the first two, attended the rest', "I'll only go to the third class", '25th is a local holiday', 'how many bunks left?', 'should I go tomorrow?', 'can I go home from 25th to 28th?', 'OS happened instead of DBMS today', 'OS syllabus is over', 'Sharma sir is on leave for 2 weeks', "what's my routine today?", 'seminar for 7 days, HOD will give attendance', 'chill mode on', "I'll start attending from today"],
 };
 
 const subjectName = (data: AppData, id: string) => {
@@ -132,7 +132,7 @@ const subjectName = (data: AppData, id: string) => {
 
 function overallLine(data: AppData, today: IsoDate, en: boolean): string {
   const m = buildModel(data, today);
-  if (!m.ready) return '';
+  if (!m.ready || isChill(data, today)) return '';
   const o = summarise(m.overall!);
   const bunks = summarise(m.planOverall!).safeSkips;
   return en ? `Overall now ${pct(o.percent)}, ${bunks} safe bunks.` : `Overall ab ${pct(o.percent)}, ${bunks} safe bunks.`;
@@ -168,6 +168,8 @@ export function buntyReply(message: string, data: AppData, today: IsoDate, rng: 
       return { intent: intent.kind, tone: 'warn', text: say('unknown', lang, rng), suggestions: help.slice(0, 4) };
     case 'calendar':
       return calendarReply(intent, data, model, today, en);
+    case 'chill':
+      return chillReply(intent.sure, data, today, en);
   }
 
   if (!model.ready) {
@@ -190,7 +192,13 @@ export function buntyReply(message: string, data: AppData, today: IsoDate, rng: 
       return teacherLeaveReply(intent, data, model, today, en);
     case 'swap':
       return swapReply(intent, data, model, today, en);
+    case 'duty':
+      return dutyReply(intent, data, model, today, en);
+    case 'start':
+      return startReply(intent.date, data, model, today, en);
     case 'ask':
+      if (intent.topic === 'routine') return routineReply(intent, data, model, today, en);
+      if (isChill(data, today) && intent.topic !== 'exams' && intent.topic !== 'trip') return noNumbers(en);
       return askReply(intent.topic, intent, data, model, today, en, lang);
   }
 }
@@ -242,7 +250,7 @@ function markReply(intent: Extract<Intent, { kind: 'mark' }>, data: AppData, mod
   const low = [...new Set(resolved.map((r) => day.find((x) => x.slotId === r.slotId)!.subjectId))].filter((id) => {
     const i = afterModel.inputs[id];
     const sub = data.subjects.find((s) => s.id === id);
-    return i && !sub?.relaxed && !summarise(i).meetsMinimum;
+    return i && !sub?.relaxed && !isChill(data, today) && !summarise(i).meetsMinimum;
   });
   const warn = low.length
     ? en
@@ -292,7 +300,9 @@ function markRangeReply(intent: Extract<Intent, { kind: 'mark' }> & { to: IsoDat
 }
 
 function planReply(intent: Extract<Intent, { kind: 'plan' }>, data: AppData, model: AttendanceModel, today: IsoDate, en: boolean): ChatReply {
-  const day = model.sessions.filter((s) => s.date === intent.date && !data.marks[sessionKey(s.date, s.slotId)]);
+  const given = givenDay(data, model, intent.date, today, en);
+  if (given) return { intent: 'plan', tone: 'cheer', text: given };
+  const day = model.open.filter((s) => s.date === intent.date && !data.marks[sessionKey(s.date, s.slotId)]);
   if (day.length === 0) return { intent: 'plan', tone: 'ok', text: noClasses(model, intent.date, today, en) };
   const chosen = resolvePlan(intent.parts, intent.only, day);
   if (Object.keys(chosen).length === 0) {
@@ -356,6 +366,159 @@ function endedReply(intent: Extract<Intent, { kind: 'ended' }>, data: AppData, t
     chips: lines.map((l) => `🔒 ${l.name} · ${pct(l.p)}`),
     change,
     link: { href: '/attendance/setup/subjects', label: en ? 'Open subjects' : 'Subjects kholo' },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Attendance given, chill mode, starting late, the routine (ADR 0061)
+// ---------------------------------------------------------------------------
+
+const spanText = (from: IsoDate, to: IsoDate) => (from === to ? short(from) : `${short(from)} – ${short(to)}`);
+
+/** A day whose attendance is given: nothing to decide. */
+function givenDay(data: AppData, model: AttendanceModel, date: IsoDate, today: IsoDate, en: boolean): string | null {
+  const duty = dutyOn(data, date);
+  if (!duty || duty.credit !== 'attended' || !model.sessions.some((s) => s.date === date)) return null;
+  return en ? `${duty.name} ${when(date, today, true)}: attendance is given, no need to be in class 🎓` : `${when(date, today, false)} ${duty.name} hai, attendance mil rahi hai. Class ki tension nahi 🎓`;
+}
+
+function dutyReply(intent: Extract<Intent, { kind: 'duty' }>, data: AppData, model: AttendanceModel, today: IsoDate, en: boolean): ChatReply {
+  const { from, to, name } = intent;
+  const id = newId('duty');
+  const change = (d: AppData) => addDuty(d, { id, name, from, to, credit: 'attended' }, today);
+  const n = model.sessions.filter((s) => s.date >= from && s.date <= to && data.marks[sessionKey(s.date, s.slotId)] !== 'cancelled').length;
+  const span = spanText(from, to);
+  const ahead = to > today;
+  return {
+    intent: 'duty',
+    tone: 'cheer',
+    text: (en
+      ? `🎓 ${name}, ${span}: ${n ? `${plural(n, 'class')} count as attended${ahead ? ', each on its day' : ''}` : 'no classes in those days'}. ${overallLine(change(data), today, true)}`
+      : `🎓 ${name}, ${span}: ${n ? `${n} class${n === 1 ? '' : 'es'} attended ginegi${ahead ? ', apne apne din pe' : ''}` : 'un dino koi class nahi'}. ${overallLine(change(data), today, false)}`
+    ).trim(),
+    chips: [`🎓 ${name} · ${span}`],
+    change,
+    link: { href: '/attendance/setup/calendar#duty', label: en ? 'See or change' : 'Dekho ya badlo' },
+  };
+}
+
+function chillReply(sure: boolean, data: AppData, today: IsoDate, en: boolean): ChatReply {
+  const start = en ? "I'll start attending from today" : 'aaj se class start kar raha hoon';
+  if (isChill(data, today)) {
+    return { intent: 'chill', tone: 'ok', text: en ? 'Chill mode is already on 😴 Tell me the day you want to start.' : 'Chill mode pehle se on hai 😴 Jis din start karna ho, bol dena.', suggestions: [start] };
+  }
+  if (!sure) {
+    return {
+      intent: 'chill',
+      tone: 'ok',
+      text: en ? 'Fair 😄 Want me to stop counting? Turn on chill mode: no numbers, no nagging, just your routine when you ask.' : 'Samajh sakta hoon 😄 Hisaab band kar doon? Chill mode on kar: na numbers, na tokna, bas routine jab tu pooche.',
+      chips: ['chill mode on'],
+      tapChips: true,
+    };
+  }
+  return {
+    intent: 'chill',
+    tone: 'cheer',
+    text: en
+      ? '😴 Chill mode on. No numbers, no nagging. Ask me your routine anytime. When you want to start, say “I’ll start attending from today” and I’ll plan your comeback.'
+      : '😴 Chill mode on. Na numbers, na tokna. Routine jab chahe pooch le. Jab mann kare, bol “aaj se class start kar raha hoon”, main comeback plan bana dunga.',
+    change: (d) => startChill(d, today),
+    suggestions: [en ? "what's my routine today?" : 'aaj ka routine kya hai?', start],
+  };
+}
+
+function noNumbers(en: boolean): ChatReply {
+  return {
+    intent: 'chill',
+    tone: 'ok',
+    text: en ? '😴 Chill mode is on, so I’m not counting. Say the word and I’ll work out everything from today.' : '😴 Chill mode on hai, isliye hisaab nahi rakh raha. Bol de, aaj se poora plan bana dunga.',
+    chips: [en ? "I'll start attending from today" : 'aaj se class start kar raha hoon'],
+    tapChips: true,
+  };
+}
+
+/** "Aaj se start": what's gone, what's left, and how to get back. */
+function startReply(date: IsoDate, data: AppData, model: AttendanceModel, today: IsoDate, en: boolean): ChatReply {
+  const { semesterStart, lastTeachingDay } = model.rules!;
+  if (today > lastTeachingDay || date > lastTeachingDay) {
+    return { intent: 'start', tone: 'warn', text: en ? `Classes end on ${short(lastTeachingDay)}, so there’s nothing left to plan.` : `Classes ${short(lastTeachingDay)} ko khatam hain, plan karne ko kuch nahi bacha.` };
+  }
+  const change = (d: AppData) => startAttending(d, today, date);
+  if (date > today) {
+    return {
+      intent: 'start',
+      tone: 'cheer',
+      text: en ? `🚀 Done, you start ${when(date, today, true)}. I’ll stay quiet till then and have your comeback plan ready that day.` : `🚀 Pakka, ${when(date, today, false)} se start. Tab tak main chup, us din comeback plan ready milega.`,
+      change,
+      link: { href: '/attendance', label: en ? 'Open Today' : 'Today kholo' },
+    };
+  }
+  const after = change(data);
+  const m = buildModel(after, today);
+  const plan = comebackPlan(after, m, today)!;
+  const o = plan.overall;
+  const gone = after.comeback!.filled.length - (data.comeback?.filled.length ?? 0);
+  const target = overallTarget(data);
+  const head =
+    date < semesterStart || (o.percent === null && !gone)
+      ? en ? '🚀 Let’s go, a fresh start.' : '🚀 Chal, ekdum fresh start.'
+      : gone
+        ? en ? `🚀 Let’s go! Classes began ${short(semesterStart)}; ${plural(gone, 'unmarked class')} so far, counted as bunked.` : `🚀 Chal shuru! Classes ${short(semesterStart)} se chal rahi hain, ${gone} classes mark nahi thi, unhe bunk gina.`
+        : en ? '🚀 Let’s go! Everything so far is already marked.' : '🚀 Chal shuru! Ab tak ka sab mark hai.';
+  const left = en ? ` ${o.remaining} left till ${short(lastTeachingDay)}.` : ` ${o.remaining} baaki hain, ${short(lastTeachingDay)} tak.`;
+  const road =
+    o.status === 'safe'
+      ? en ? ` You’re at ${pct(o.percent)}, fine for ${target}%.` : ` Abhi ${pct(o.percent)}, ${target}% ke liye theek hai.`
+      : o.status === 'climbing'
+        ? en ? ` Now ${pct(o.percent)}. Attend the next ${o.inARow} in a row and you’re back at ${target}% by ${short(o.backOn!)}.` : ` Abhi ${pct(o.percent)}. Agli ${o.inARow} lagatar attend kar, ${short(o.backOn!)} tak ${target}% pe wapas.`
+        : en ? ` Now ${pct(o.percent)}. Honestly, ${target}% isn’t possible any more: attending everything gets you ${pct(o.best)}. Talk to your HOD now.` : ` Abhi ${pct(o.percent)}. Sach bolun toh ${target}% ab possible nahi: sab attend kiya toh bhi ${pct(o.best)}. HOD se abhi baat kar.`;
+  return {
+    intent: 'start',
+    tone: o.status === 'out' ? 'warn' : 'cheer',
+    text: head + left + road + (gone ? (en ? ' Went to some? Fix it in the plan.' : ' Kuch gaya tha? Plan mein theek kar de.') : ''),
+    chips: plan.subjects.map((s) => `${subjectName(data, s.subjectId)} · ${s.status === 'safe' ? '✓' : s.status === 'out' ? `max ${pct(s.best)}` : en ? `next ${s.inARow}` : `agli ${s.inARow}`}`),
+    change,
+    link: { href: '/attendance#comeback', label: en ? 'Open comeback plan' : 'Comeback plan kholo' },
+  };
+}
+
+/** "Aaj ka routine kya hai", "DBMS ki class kab hai", "week ka timetable". Works in chill mode too. */
+function routineReply(intent: Extract<Intent, { kind: 'ask' }>, data: AppData, model: AttendanceModel, today: IsoDate, en: boolean): ChatReply {
+  const link = { href: '/attendance/setup/timetable', label: en ? 'Full timetable' : 'Poora timetable' };
+  const slots = data.slots.filter((s) => isActiveSlot(s, today));
+  const order = [1, 2, 3, 4, 5, 6, 0] as const;
+  if (intent.subjectIds?.length && !intent.date) {
+    const lines = intent.subjectIds.map((id) => {
+      const times = order.flatMap((w) => slots.filter((s) => s.subjectId === id && s.weekday === w).sort((a, b) => a.start.localeCompare(b.start)).map((s) => `${WEEKDAY_NAMES[w].slice(0, 3)} ${to12h(s.start)}`));
+      return `${subjectName(data, id)}: ${times.join(', ') || (en ? 'not in your timetable' : 'timetable mein nahi hai')}`;
+    });
+    return { intent: 'ask', tone: 'ok', text: `🗓️ ${lines.join(' · ')}.`, link };
+  }
+  if (intent.week) {
+    const chips = order.flatMap((w) => {
+      const day = slots.filter((s) => s.weekday === w).sort((a, b) => a.start.localeCompare(b.start));
+      return day.length ? [`${WEEKDAY_NAMES[w].slice(0, 3)}: ${day.map((s) => `${subjectName(data, s.subjectId)} ${to12h(s.start).replace(/ [AP]M/, '')}`).join(', ')}`] : [];
+    });
+    return { intent: 'ask', tone: 'ok', text: en ? '🗓️ Your week:' : '🗓️ Tera week:', chips, link };
+  }
+  const on = (d: IsoDate) => model.sessions.filter((s) => s.date === d && (!intent.subjectIds?.length || intent.subjectIds.includes(s.subjectId))).sort((a, b) => a.start.localeCompare(b.start));
+  const date = intent.date ?? today;
+  const day = on(date);
+  const chipsOf = (list: typeof day) =>
+    list.map((s) => {
+      const room = data.slots.find((x) => x.id === s.slotId)?.room;
+      return `${to12h(s.start)} · ${subjectName(data, s.subjectId)}${room ? ` · ${room}` : ''}`;
+    });
+  if (day.length) {
+    return { intent: 'ask', tone: 'ok', text: en ? `🗓️ ${plural(day.length, 'class')} ${when(date, today, true)}:` : `🗓️ ${when(date, today, false)} ${day.length} class${day.length === 1 ? '' : 'es'}:`, chips: chipsOf(day), link };
+  }
+  const next = model.sessions.filter((s) => s.date > date).reduce<IsoDate | null>((m, s) => (!m || s.date < m ? s.date : m), null);
+  return {
+    intent: 'ask',
+    tone: 'ok',
+    text: `${noClasses(model, date, today, en)}${next ? (en ? ` Next: ${short(next)}.` : ` Agli: ${short(next)}.`) : ''}`,
+    ...(next ? { chips: chipsOf(on(next)) } : {}),
+    link,
   };
 }
 
@@ -453,7 +616,7 @@ function calendarReply(intent: Extract<Intent, { kind: 'calendar' }>, data: AppD
 }
 
 function askReply(
-  topic: AskTopic,
+  topic: Exclude<AskTopic, 'routine'>,
   intent: Extract<Intent, { kind: 'ask' }>,
   data: AppData,
   model: AttendanceModel,
@@ -519,7 +682,9 @@ function askReply(
     }
     case 'go': {
       const date = intent.date ?? today;
-      const day = model.sessions.filter((s) => s.date === date && !data.marks[sessionKey(s.date, s.slotId)]);
+      const given = givenDay(data, model, date, today, en);
+      if (given) return { intent: 'ask', tone: 'cheer', text: given };
+      const day = model.open.filter((s) => s.date === date && !data.marks[sessionKey(s.date, s.slotId)]);
       if (day.length === 0) return { intent: 'ask', tone: 'ok', text: noClasses(model, date, today, en) };
       const classes: DayClass[] = day.map((s) => ({ id: s.slotId, subjectId: s.subjectId, weight: s.weight, ...(data.important?.[sessionKey(s.date, s.slotId)] ? { important: true } : {}) }));
       const rec = recommendDay(planningInputs(model, date), classes, { reserve });
@@ -547,8 +712,7 @@ function askReply(
     case 'leave': {
       const from = intent.date ?? today;
       const to = intent.to ?? from;
-      const missed = leaveSessions(model.sessions, data.marks, { from, to }, today);
-      const impact = leaveImpact(model.planInputs, missed, { reserve, overallSubjects: data.subjects.filter(countsInOverall).map((s) => s.id), overallMinPercent: overallTarget(data) });
+      const impact = impactOf(model, data, today, from, to, null);
       const red = impact.subjects.filter((s) => s.status === 'danger').map((s) => subjectName(data, s.subjectId));
       const head =
         impact.classes === 0
@@ -621,7 +785,7 @@ function askReply(
         return addDays(m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`, -1);
       })();
       const planned = new Set(model.planned.map((s) => sessionKey(s.date, s.slotId)));
-      const r = bestDaysOff(model.planInputs, model.sessions.filter((s) => !planned.has(sessionKey(s.date, s.slotId))), data.marks, { from: today, to: monthEnd }, today, { reserve });
+      const r = bestDaysOff(model.planInputs, model.open.filter((s) => !planned.has(sessionKey(s.date, s.slotId))), data.marks, { from: today, to: monthEnd }, today, { reserve });
       return {
         intent: 'ask',
         tone: r.dates.length ? 'cheer' : 'warn',

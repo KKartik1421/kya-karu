@@ -128,3 +128,15 @@ describe('codes repeated as names', () => {
     expect(d.classes[0]!.subject).toBe(d.subjects[0]!.key);
   });
 });
+
+describe('a time the photo reader could not make out', () => {
+  it('opens for checking, in reading order, with the time flagged', () => {
+    const cls = (day: 'Mon' | 'Tue', start: string, end: string, subject: string) => ({ day, start, end, subject, room: '' });
+    const d = toDraft(
+      { readable: true, note: '', subjects: [{ name: 'OS', code: '', type: 'theory' }], classes: [cls('Tue', '09:00', '09:50', 'OS'), cls('Mon', '?2start', '?2end', 'OS'), cls('Mon', '10:00', '10:50', 'OS')] },
+      [],
+    );
+    expect(d.classes.map((c) => c.start)).toEqual(['?2start', '10:00', '09:00']);
+    expect([...draftIssues(d).values()]).toEqual(['bad-time']);
+  });
+});

@@ -7,6 +7,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { buntyPrefs } from '@/lib/bunty';
 import { buntySay } from '@/lib/bunty-bus';
+import { useBuntyPlan } from '@/lib/bunty-plan';
+import { buildBrowserFeed, morningInApp } from '@/lib/browser-feed';
+import { DOWNLOAD } from '@/lib/edition';
 import { localToday, useModel } from '@/lib/model';
 import { dueReminders, markShown, reminderPrefs, shownReminders } from '@/lib/reminders';
 import { promptInstall, startPwa, useInstallWay, useOnline } from '@/lib/pwa';
@@ -123,6 +126,8 @@ export function ReminderHost() {
   const hydrated = useHydrated();
   const today = localToday();
   const model = useModel(data, today);
+  // Fixed at build time, so the hook order never changes.
+  const plan = DOWNLOAD ? useBuntyPlan(model, data, today) : null;
   const [tick, setTick] = useState(0);
 
   useEffect(() => {
@@ -140,22 +145,28 @@ export function ReminderHost() {
     const now = new Date();
     const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
     const en = buntyPrefs(data).lang === 'english';
-    const due = dueReminders(data, model, localToday(), time, shownReminders(), en);
-    if (due.length === 0) return;
+    const shown = shownReminders();
+    const due = dueReminders(data, model, localToday(), time, shown, en);
+    // The download version has no Telegram or extension: Bunty's morning list shows here instead (ADR 0064).
+    const morning = DOWNLOAD && plan ? morningInApp(buildBrowserFeed(data, model, plan, localToday()), localToday(), time, shown) : [];
+    if (due.length + morning.length === 0) return;
     const prefs = reminderPrefs(data);
     const away = document.visibilityState !== 'visible';
     // Shown only when the student can see it: on screen, or as a notification they allowed.
-    const canNotify = prefs.notify && 'Notification' in window && Notification.permission === 'granted';
+    const canNotify = !DOWNLOAD && prefs.notify && 'Notification' in window && Notification.permission === 'granted';
     if (away && !canNotify) return;
-    markShown(due.map((d) => d.key));
+    markShown([...due.map((d) => d.key), ...morning.map((m) => m.id)]);
+    for (const m of morning) {
+      buntySay({ tone: 'ok', title: m.title, text: m.body }, { asked: true, stay: true, action: { label: en ? 'See plan' : 'Plan dekh', run: () => window.location.assign(m.path) } });
+    }
     for (const d of due) {
       if (away) void notify(d.title, d.text, d.href, d.key);
       buntySay(
         { tone: d.kind === 'mark' ? 'warn' : 'ok', title: d.title, text: d.text },
-        { asked: true, action: { label: d.kind === 'mark' ? (en ? 'Mark now' : 'Abhi mark kar') : en ? 'See plan' : 'Plan dekh', run: () => window.location.assign(d.href) } },
+        { asked: true, stay: DOWNLOAD, action: { label: d.kind === 'mark' ? (en ? 'Mark now' : 'Abhi mark kar') : en ? 'See plan' : 'Plan dekh', run: () => window.location.assign(d.href) } },
       );
     }
-  }, [tick, hydrated, data, model]);
+  }, [tick, hydrated, data, model, plan]);
 
   return null;
 }

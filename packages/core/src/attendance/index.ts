@@ -8,3 +8,4 @@ export * from './reaction';
 export * from './leave';
 export * from './phrases';
 export * from './weekplan';
+export * from './comeback';

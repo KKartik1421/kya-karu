@@ -11,7 +11,7 @@
 import { sessionKey, type DaysPlan } from '@kyakaru/core/attendance';
 import { addDays, compareDates, type IsoDate } from '@kyakaru/core/calendar';
 import { buntyPrefs } from './bunty';
-import { leaveOn, type AttendanceModel } from './model';
+import { dutyOn, isChill, leaveOn, type AttendanceModel } from './model';
 import { reminderPrefs } from './reminders';
 import { tripName } from './trips';
 import type { AppData } from './store';
@@ -42,6 +42,15 @@ const clock = (hhmm: string) => {
   return `${h % 12 || 12}:${hhmm.slice(3, 5)}${h < 12 ? ' AM' : ' PM'}`;
 };
 
+/**
+ * The morning part of the list, shown inside the app when nothing outside can (the download version,
+ * ADR 0064): today's plan until noon, "book your tickets" all day. Each once.
+ */
+export function morningInApp(feed: readonly FeedItem[], today: IsoDate, time: string, shown: ReadonlySet<string>): FeedItem[] {
+  if (time < '05:00') return [];
+  return feed.filter((i) => i.when === 'morning' && i.date === today && (time < '12:00' || i.id.startsWith('trip@')) && !shown.has(i.id));
+}
+
 export function buildBrowserFeed(data: AppData, model: AttendanceModel, plan: DaysPlan, today: IsoDate): FeedItem[] {
   if (!model.ready || buntyPrefs(data).mode === 'off') return [];
   const en = buntyPrefs(data).lang === 'english';
@@ -53,10 +62,29 @@ export function buildBrowserFeed(data: AppData, model: AttendanceModel, plan: Da
   };
   const out: FeedItem[] = [];
 
-  for (const day of plan.days) {
+  // Chill mode: nothing until the day the student starts (ADR 0061).
+  const chill = isChill(data, today);
+  const starts = data.chill?.until;
+  if (chill && starts && starts <= end) {
+    out.push({ id: `start@${starts}`, date: starts, when: 'morning', title: en ? 'Your comeback starts today 🚀' : 'Aaj se comeback start 🚀', body: en ? 'Open KYA KARU: Bunty has your plan ready.' : 'KYA KARU khol, plan ready hai.', path: '/attendance#comeback' });
+  }
+  // Attendance given: one calm line that morning, nothing to mark.
+  for (let d = today; !chill && d <= end; d = addDays(d, 1)) {
+    const duty = dutyOn(data, d);
+    if (duty?.credit !== 'attended' || leaveOn(data, d) || !model.sessions.some((s) => s.date === d)) continue;
+    out.push({
+      id: `given@${d}`,
+      date: d,
+      when: 'morning',
+      title: en ? `${duty.name} today: attendance is given 🎓` : `Aaj ${duty.name}: attendance mil rahi hai 🎓`,
+      body: en ? 'No class to worry about, nothing to mark.' : 'Class ki tension nahi, kuch mark nahi karna.',
+      path: '/attendance',
+    });
+  }
+  for (const day of chill ? [] : plan.days) {
     if (day.date > end) break;
     if (leaveOn(data, day.date)) continue;
-    const sessions = model.sessions.filter((s) => s.date === day.date && !data.marks[sessionKey(s.date, s.slotId)]).sort((a, b) => a.start.localeCompare(b.start));
+    const sessions = model.open.filter((s) => s.date === day.date && !data.marks[sessionKey(s.date, s.slotId)]).sort((a, b) => a.start.localeCompare(b.start));
     if (!sessions.length) continue;
     const mustIds = new Set(day.recommendation.classes.filter((c) => c.verdict === 'must-go').map((c) => `${c.classId}|${c.subjectId}`));
     const must = sessions.filter((s) => mustIds.has(`${s.slotId}|${s.subjectId}`));

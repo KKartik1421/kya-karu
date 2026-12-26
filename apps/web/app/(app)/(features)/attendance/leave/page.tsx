@@ -467,7 +467,7 @@ function Result({
               <li key={d} className="flex gap-2">
                 <span className="w-24 shrink-0 font-bold">{day(d)}</span>
                 <span className="text-mute">
-                  {leaveSessions(model.sessions, data.marks, { from: d, to: d }, today)
+                  {leaveSessions(model.open, data.marks, { from: d, to: d }, today)
                     .map((s) => subject(s.subjectId)?.code || subject(s.subjectId)?.name)
                     .join(' · ')}
                 </span>
@@ -511,16 +511,16 @@ function GoingAnyway({ model, data, today, from, to, exceptId, impact, en }: { m
   const before = useMemo(() => {
     const ids = new Set(hit.map((s) => s.subjectId));
     const out: Record<string, number> = {};
-    for (const s of model.sessions) {
+    for (const s of model.open) {
       if (s.date < today || s.date >= from || !ids.has(s.subjectId) || data.marks[sessionKey(s.date, s.slotId)]) continue;
       out[s.subjectId] = (out[s.subjectId] ?? 0) + 1;
     }
     return out;
-  }, [model.sessions, data.marks, today, from, hit]);
+  }, [model.open, data.marks, today, from, hit]);
 
   // After the trip: how much of what's left each hit subject needs.
   const after = hit.map((s) => {
-    const input = model.inputs[s.subjectId];
+    const input = model.base[s.subjectId];
     if (!input) return null;
     const left = Math.max(0, input.remaining - s.classes);
     const target = input.minPercent;
@@ -671,7 +671,7 @@ function DaysOff({ model, data, today, onPick }: { model: AttendanceModel; data:
   const result = useMemo(() => {
     const planned = new Set(otherPlanned(model, data, today, null).map((s) => sessionKey(s.date, s.slotId)));
     const base = model.planInputs;
-    const open = model.sessions.filter((s) => !planned.has(sessionKey(s.date, s.slotId)));
+    const open = model.open.filter((s) => !planned.has(sessionKey(s.date, s.slotId)));
     return bestDaysOff(base, open, data.marks, range, today, leaveOptions(data));
   }, [model, data, today, range.from, range.to]);
 

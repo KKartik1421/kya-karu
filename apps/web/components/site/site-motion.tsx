@@ -71,6 +71,10 @@ export function SiteMotion({ jump = true }: { jump?: boolean }) {
     );
     document.querySelectorAll('[data-reveal]').forEach((el) => (reduced() ? el.classList.add('in') : io.observe(el)));
 
+    // Dozens of looping animations run on this page: only the ones near the screen should cost anything.
+    const near = new IntersectionObserver((entries) => entries.forEach((e) => e.target.toggleAttribute('data-off', !e.isIntersecting)), { rootMargin: '200px' });
+    document.querySelectorAll('section, footer').forEach((el) => near.observe(el));
+
     const onKey = (e: KeyboardEvent) => {
       if (!jump || e.code !== 'Space' || e.repeat) return;
       const t = e.target as HTMLElement | null;
@@ -81,6 +85,7 @@ export function SiteMotion({ jump = true }: { jump?: boolean }) {
     window.addEventListener('keydown', onKey);
 
     return () => {
+      near.disconnect();
       lenis?.destroy();
       lenis = null;
       io.disconnect();

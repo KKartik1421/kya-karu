@@ -75,6 +75,9 @@ export function ownKeyForRequest(): OwnKey | undefined {
   return { provider: k.provider, key: k.key, ...(k.model ? { model: k.model } : {}), first: k.first };
 }
 
+/** The student chose "Always use my key first": skip the free reader on the phone. */
+export const keyComesFirst = (): boolean => read()?.first ?? false;
+
 /** "sk-…abcd": enough to recognise the key without showing it. */
 export function maskKey(key: string): string {
   return key.length <= 8 ? '••••' : `${key.slice(0, 3)}…${key.slice(-4)}`;

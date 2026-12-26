@@ -20,6 +20,7 @@ Bunty yahan chat nahi karta: bas yaad dilata hai aur jo tu mark kare, note karta
 Connect: KYA KARU app → Bunty → Bunty on Telegram → Start.`;
 const short = '🐓 Bunty · KYA KARU: subah ka class plan, trip reminders, shaam ko tap-to-mark. Bunk smart, attendance safe.';
 const commands = [
+  { command: 'routine', description: 'Aaj ki classes, kab aur kaunsi' },
   { command: 'mark', description: 'Classes mark kar (aaj ya pichhle din)' },
   { command: 'time', description: 'Roz ka plan kab chahiye' },
   { command: 'stop', description: 'Bunty ko disconnect kar' },

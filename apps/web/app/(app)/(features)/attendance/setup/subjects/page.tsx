@@ -5,6 +5,8 @@ import { summarise } from '@kyakaru/core/attendance';
 import { buildModel, isEnded, lenientAim, localToday, overallTarget, subjectMin, subjectTarget } from '@/lib/model';
 import { buntySay } from '@/lib/bunty-bus';
 import { Button, Card, Eyebrow, Field, PageHeader, Segmented, Sheet, Toggle, inputClass } from '@/components/ui';
+import { askFirst } from '@/components/ask-first';
+import { buntyPrefs } from '@/lib/bunty';
 import { SUBJECT_COLORS, isActiveSlot, newId, updateData, useAppData, useHydrated, type Subject, type SubjectType } from '@/lib/store';
 
 const TYPE_LABEL: Record<SubjectType, string> = { theory: 'Theory', lab: 'Lab', tutorial: 'Tutorial' };
@@ -155,17 +157,18 @@ function SubjectSheet({
       ...(relaxed ? { relaxed: true, relaxedTarget: aim } : {}),
       ...(ended ? { endedOn } : {}),
     };
+    const en = buntyPrefs(data).lang === 'english';
     const newlyEnded = ended && (!subject?.endedOn || subject.endedOn !== endedOn);
     if (newlyEnded && subject) {
       const fin = finalPreview;
       if (fin && fin.below) {
         buntySay({
           tone: 'warn',
-          title: `${next.name}: ${fin.pct} pe final 🔒`,
-          text: `Target ${fin.target}% tha. Ab ye badal nahi sakta, baaki subjects pe dhyan de.`,
+          title: en ? `${next.name}: final at ${fin.pct} 🔒` : `${next.name}: ${fin.pct} pe final 🔒`,
+          text: en ? `Your target was ${fin.target}%. It can’t change now, so look after the other subjects.` : `Target ${fin.target}% tha. Ab ye badal nahi sakta, baaki subjects pe dhyan de.`,
         });
       } else if (fin) {
-        buntySay({ tone: 'ok', title: `${next.name} khatam 🏁`, text: `${fin.pct} pe final. Ab Bunty iski classes plan nahi karega.` });
+        buntySay({ tone: 'ok', title: en ? `${next.name} is over 🏁` : `${next.name} khatam 🏁`, text: en ? `Final at ${fin.pct}. I won’t plan its classes any more.` : `${fin.pct} pe final. Ab main iski classes plan nahi karunga.` });
       }
     }
     updateData((d) => ({
@@ -175,12 +178,12 @@ function SubjectSheet({
     onClose();
   };
 
-  const remove = () => {
+  const remove = async () => {
     if (!subject) return;
     const msg = classCount
       ? `Delete ${subject.name}? Its ${classCount} class${classCount === 1 ? '' : 'es'} in the timetable will be removed too.`
       : `Delete ${subject.name}?`;
-    if (!window.confirm(msg)) return;
+    if (!(await askFirst(msg))) return;
     updateData((d) => ({
       ...d,
       subjects: d.subjects.filter((s) => s.id !== subject.id),
@@ -312,10 +315,10 @@ function SubjectSheet({
         </div>
         {relaxed && (
           <div className="space-y-2.5 border-t border-line pt-3 animate-rise">
-            <p className="text-sm font-bold">Kitni classes jaana chahta hai?</p>
+            <p className="text-sm font-bold">How many of these classes do you want to go to?</p>
             <div className="flex flex-wrap gap-1.5">
               {[
-                { v: 0, l: 'Jab mann ho' },
+                { v: 0, l: 'When I feel like it' },
                 { v: 25, l: '25%' },
                 { v: 40, l: '40%' },
                 { v: 50, l: '50%' },

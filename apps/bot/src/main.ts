@@ -12,7 +12,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Bunty } from './bot';
 import { startHttp } from './http';
-import { Store } from './store';
+import { fileStore } from './file-store';
 import { fakeTelegram, realTelegram, type Telegram } from './telegram';
 
 // Settings and data live in apps/bot, whatever folder the bot is started from.
@@ -24,7 +24,7 @@ const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
 const secret = process.env.BOT_API_SECRET?.trim() || (token ? '' : 'kyakaru-dev-secret'); // test mode: matches the app's dev default
 const port = Number(process.env.BOT_PORT ?? 3011);
 const host = process.env.BOT_HOST ?? '127.0.0.1';
-const store = new Store(resolve(home, process.env.BOT_DATA ?? '.data/bot.json'));
+const { store, flush } = fileStore(resolve(home, process.env.BOT_DATA ?? '.data/bot.json'));
 
 const fake = token ? null : fakeTelegram();
 let tg: Telegram;
@@ -64,7 +64,7 @@ const clock = setInterval(() => void bunty.tick().catch((e: Error) => console.er
 const stop = () => {
   stopping = true;
   clearInterval(clock);
-  store.flush();
+  flush();
   process.exit(0);
 };
 process.on('SIGINT', stop);

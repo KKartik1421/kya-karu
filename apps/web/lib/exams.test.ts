@@ -155,3 +155,19 @@ describe('exam types (ADR 0050)', () => {
     expect(semesterOverDay({ ...d, entries: [] })).toBe(d.semester!.lastTeachingDay);
   });
 });
+
+describe('a date sheet with times across the top', () => {
+  it('finds every paper, several a day, and never the same one twice', () => {
+    const rows = [
+      ['Date', '11.00 AM-12 Noon', '3 PM-4 PM'],
+      ['28.10.2026', 'Compiler Design (IT 501)', 'Operating System (IT 502)'],
+      ['29.10.2026', '---', 'Computer Networks (IT 504)'],
+      ['30.10.2026', '', 'Computer Networks (IT 504)'],
+    ];
+    expect(papersFromRows(rows, 2026).map((p) => [p.date, p.subject, p.time])).toEqual([
+      ['2026-10-28', 'Compiler Design (IT 501)', '11.00 AM-12 Noon'],
+      ['2026-10-28', 'Operating System (IT 502)', '3 PM-4 PM'],
+      ['2026-10-29', 'Computer Networks (IT 504)', '3 PM-4 PM'],
+    ]);
+  });
+});

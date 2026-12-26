@@ -3,14 +3,15 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { recommendDay, sessionKey, summarise, unmarkedPast } from '@kyakaru/core/attendance';
+import { recommendDay, sessionKey, summarise } from '@kyakaru/core/attendance';
 import { BuntySettingsSheet } from '@/components/bunty-settings';
 import { buntyPrefs, buntySays, type Line, type Tone } from '@/lib/bunty';
 import { buntyDismiss, buntySay, useBuntyMessages, type BuntyMessage } from '@/lib/bunty-bus';
 import { buntyReply, replyLanguage, runAiReply, type ChatReply } from '@/lib/bunty-chat';
 import { announceMarks, callBuntyAi, canListen, changedMarks, micProblem, recognizer, speechLang, type Recognizer } from '@/lib/bunty-voice';
-import { localToday, useModel, planningInputs } from '@/lib/model';
-import { readData, replaceData, updateData, useAppData, useHydrated, type AppData, type BuntyLang } from '@/lib/store';
+import { isChill, localToday, pastUnmarked, planningInputs, useModel } from '@/lib/model';
+import { SAVE_FAILED, readData, updateData, useAppData, useHydrated, type AppData, type BuntyLang } from '@/lib/store';
+import { undoChange } from '@/lib/undo';
 import type { AttendanceModel } from '@/lib/model';
 
 const TONE: Record<Tone, { ring: string; chip: string }> = {
@@ -34,6 +35,12 @@ export function BuntyHost() {
   // Not on setup screens: they have their own sticky Save buttons.
   const onAttendance = pathname.startsWith('/attendance') && !pathname.startsWith('/attendance/setup') && !pathname.startsWith('/attendance/chat');
 
+  useEffect(() => {
+    const full = () => buntySay({ tone: 'danger', title: 'Not saved ⚠️', text: 'This browser’s storage is full or blocked, so changes go when you close it. Free some space, or save a backup from Me.' }, { asked: true });
+    window.addEventListener(SAVE_FAILED, full);
+    return () => window.removeEventListener(SAVE_FAILED, full);
+  }, []);
+
   if (!hydrated) return null;
   return (
     <>
@@ -54,10 +61,10 @@ export function BuntyHost() {
 function Toast({ m, onSettings }: { m: BuntyMessage; onSettings: () => void }) {
   const [hover, setHover] = useState(false);
   useEffect(() => {
-    if (hover) return;
+    if (hover || m.stay) return;
     const t = setTimeout(() => buntyDismiss(m.id), m.tone === 'danger' ? 12000 : 7000);
     return () => clearTimeout(t);
-  }, [hover, m.id, m.tone]);
+  }, [hover, m.id, m.tone, m.stay]);
   const tone = TONE[m.tone];
   return (
     <div
@@ -114,7 +121,7 @@ function AskBunty({ data, active }: { data: AppData; active: boolean }) {
   useEffect(() => {
     if (!active || greeted.current || !model.ready) return;
     greeted.current = true;
-    const missing = unmarkedPast(model.sessions, data.marks, today).length;
+    const missing = isChill(data, today) ? 0 : pastUnmarked(model, data, today).length;
     if (missing > 0) {
       const en = buntyPrefs(data).lang === 'english';
       buntySay({
@@ -167,14 +174,14 @@ function useQuickMic(today: string, lang: BuntyLang) {
   const [result, setResult] = useState<MicResult | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const rec = useRef<Recognizer | null>(null);
-  const undoSnap = useRef<AppData | null>(null);
+  const undoSnap = useRef<{ before: AppData; after: AppData } | null>(null);
 
   const apply = (reply: ChatReply) => {
     undoSnap.current = null;
     if (reply.change) {
       const before = readData();
       updateData(reply.change);
-      undoSnap.current = before;
+      undoSnap.current = { before, after: readData() };
       announceMarks(changedMarks(before, readData()));
     }
     setResult({ text: reply.text, tone: reply.tone, ...(reply.link ? { link: reply.link } : {}), ...(reply.change ? { undo: true } : {}) });
@@ -216,8 +223,8 @@ function useQuickMic(today: string, lang: BuntyLang) {
       setResult({ tone: 'ok', text: lang === 'english' ? 'Nothing to undo right now.' : 'Abhi undo karne ko kuch nahi hai.' });
     } else {
       const now = readData();
-      replaceData(snap);
-      announceMarks(changedMarks(now, snap));
+      updateData((d) => undoChange(snap.before, snap.after, d));
+      announceMarks(changedMarks(now, readData()));
       setResult((r) => (r ? { text: r.text, tone: r.tone, ...(r.link ? { link: r.link } : {}), undone: true } : r));
     }
     setPhase('done');
@@ -399,7 +406,10 @@ export function brief(data: AppData, model: AttendanceModel, today: string): Lin
   if (!model.ready) {
     return { tone: 'ok', title: en ? "Let's set up first" : 'Pehle setup kar le', text: en ? 'Add your semester, subjects and timetable, then I can plan your bunks.' : 'Semester, subjects aur timetable daal de, phir main bunks plan karta hoon.' };
   }
-  const todays = model.sessions.filter((s) => s.date === today && !data.marks[sessionKey(s.date, s.slotId)]);
+  if (isChill(data, today)) {
+    return { tone: 'ok', title: en ? 'Chill mode is on 😴' : 'Chill mode on hai 😴', text: en ? 'Ask me your routine, or say “I’ll start attending from today”.' : 'Routine pooch le, ya bol “aaj se class start kar raha hoon”.' };
+  }
+  const todays = model.open.filter((s) => s.date === today && !data.marks[sessionKey(s.date, s.slotId)]);
   const overall = { ...summarise(model.overall!), safeSkips: summarise(model.planOverall!).safeSkips };
   if (todays.length === 0) {
     return {

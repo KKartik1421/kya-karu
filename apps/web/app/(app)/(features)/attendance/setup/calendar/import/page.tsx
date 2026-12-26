@@ -1,9 +1,9 @@
 'use client';
 
 /**
- * College academic calendar upload (ADR 0030). Same ways in as the timetable: a photo (AI,
- * KYA KARU's reader or the student's own key), an Excel / Word / CSV / PDF file or pasted
- * text (read on the phone, free). Nothing is saved until the student checks the list.
+ * College academic calendar upload (ADR 0030). Same ways in as the timetable: a photo, an
+ * Excel / Word / CSV / PDF file or pasted text, all read on the phone for free (an AI only
+ * steps in for a photo the phone can't read, ADR 0063). Nothing is saved until the student checks the list.
  * Government holidays are already built in (ADR 0016); this adds what's special to the college.
  */
 import Link from 'next/link';
@@ -12,10 +12,11 @@ import { useRef, useState } from 'react';
 import { WEEKDAY_NAMES, addDays, toDayNumber, weekdayOf, type CalendarEntryKind, type IsoDate, type Weekday } from '@kyakaru/core/calendar';
 import { AiKeySheet } from '@/components/ai-key-sheet';
 import { Button, Field, PageHeader, Segmented, Sheet, Toggle, inputClass } from '@/components/ui';
-import { countFreePhoto, freePhotosUsed, ownKeyForRequest } from '@/lib/ai-key';
+import { countFreePhoto, freePhotosUsed, keyComesFirst, ownKeyForRequest } from '@/lib/ai-key';
 import { buntySay } from '@/lib/bunty-bus';
 import { calendarFromAi, calendarFromRows, calendarFromText, markSaved, type CalendarDraft, type DraftEntry, type SemesterWindow } from '@/lib/college-calendar';
 import { ACCEPT, importFile } from '@/lib/photo/files';
+import { readOnPhone } from '@/lib/photo/ocr';
 import { KEY_HELPS, READ_ERROR } from '@/lib/photo/messages';
 import type { ExtractedCalendar, PhotoError } from '@/lib/photo/schema';
 import { useSharedHandoff } from '@/lib/shared-file';
@@ -88,6 +89,8 @@ function Importer({ data }: { data: AppData }) {
   const [useDates, setUseDates] = useState(true);
   const [editing, setEditing] = useState<number | null>(null);
   const file = useRef<HTMLInputElement>(null);
+  /** The photo the free reader read, in case the student wants an AI to try it instead. */
+  const [lastPhoto, setLastPhoto] = useState<File | null>(null);
 
   const show = (d: CalendarDraft, how: string, aiNote = '') => {
     const checked = markSaved(d, data.entries, window);
@@ -101,13 +104,21 @@ function Importer({ data }: { data: AppData }) {
     setError(null);
   };
 
-  const pick = async (f: File) => {
+  const pick = async (f: File, ai = false) => {
     setBusy(true);
     setError(null);
     try {
       const got = await importFile(f, 'calendar');
       if (got.kind === 'error') return setError(READ_ERROR[got.error] ?? 'I couldn’t open that file.');
       if (got.kind === 'table') return show(calendarFromRows(got.rows, window), `your ${got.source} file, read on your phone (no AI)`);
+      if (!ai && !keyComesFirst()) {
+        const found = calendarFromRows((await readOnPhone(got.canvas)) ?? [], window);
+        if (found.entries.length > 1) {
+          show(found, `the ${got.source}, read free on your phone`);
+          return setLastPhoto(f);
+        }
+      }
+      setLastPhoto(null);
       if (!navigator.onLine) return setError(READ_ERROR.offline ?? 'No internet.');
       const res = await fetch('/api/timetable-photo', {
         method: 'POST',
@@ -199,7 +210,7 @@ function Importer({ data }: { data: AppData }) {
               {busy ? 'Bunty is reading…' : '📷 Photo, PDF, Excel or Word'}
             </Button>
             <input ref={file} type="file" accept={ACCEPT} className="hidden" onChange={(e) => e.target.files?.[0] && void pick(e.target.files[0])} />
-            <p className="text-center text-[11px] text-mute">Excel, Word, CSV and PDF are read on your phone for free. Photos use AI.</p>
+            <p className="text-center text-[11px] text-mute">Everything is read on your phone for free. Only a photo it can’t read goes to an AI.</p>
             <div className="flex items-center gap-3 text-[10px] font-bold tracking-[.3em] text-mute uppercase">
               <span className="h-px flex-1 bg-line" /> or paste it <span className="h-px flex-1 bg-line" />
             </div>
@@ -233,6 +244,11 @@ function Importer({ data }: { data: AppData }) {
             </p>
             <p className="mt-1 text-sm text-white/70">From {from}. Switch off anything that isn’t right, tap ✎ to fix it.</p>
             {note && <p className="mt-3 rounded-2xl bg-white/10 p-3 text-[13px]">🐓 {note}</p>}
+            {lastPhoto && !busy && (
+              <button onClick={() => void pick(lastPhoto, true)} className="mt-3 text-xs font-bold underline underline-offset-4">
+                ✨ Lots wrong? Read it with AI
+              </button>
+            )}
           </section>
 
           {(newStart || newEnd) && (

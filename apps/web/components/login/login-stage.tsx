@@ -17,8 +17,11 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { signIn, signOut, useAccount } from '@/lib/account';
+import { clearSwitch, signIn, signOut, switchAsked, useAccount } from '@/lib/account';
+import { AFTER_UNLOCK } from '@/components/app-lock';
+import { DOWNLOAD } from '@/lib/edition';
 import { AuthSteps, type Verified } from './auth-steps';
+import { LockSteps } from './lock-steps';
 import { Confetti } from './intro-flow';
 import { readData, useAppData, useHydrated } from '@/lib/store';
 
@@ -80,6 +83,9 @@ export function LoginStage() {
   const [creating, setCreating] = useState(false);
   const [welcome, setWelcome] = useState<{ moved: boolean; isNew: boolean } | null>(null);
   const [bloom, setBloom] = useState(false);
+  /** "Switch account" on Me: the tapped account's email. The current one stays open until this one passes both checks. */
+  const [switching] = useState(switchAsked);
+  useEffect(() => clearSwitch, []);
 
   const curtainRef = useRef<HTMLVideoElement>(null);
   const shakeRef = useRef<HTMLDivElement>(null);
@@ -165,7 +171,7 @@ export function LoginStage() {
   }, [onStage, mode, shape]);
 
   // Clip C: after login, Sheru lifts the curtain; then warm light and the next page.
-  const where = () => (readData().profile?.introDone ? '/home' : '/welcome');
+  const where = () => (readData().profile?.introDone ? ((DOWNLOAD && sessionStorage.getItem(AFTER_UNLOCK)) || '/home') : '/welcome');
   useEffect(() => {
     if (phase !== 'opening') return;
     const c = openRef.current;
@@ -206,10 +212,12 @@ export function LoginStage() {
   };
 
   /** Both checks passed: the paw bar runs, then the account opens. */
-  const onVerified = (v: Verified) => {
+  const onVerified = (v: Verified) => enter(v.isNew, () => signIn(v.email, v.password ? { password: v.password } : {}));
+
+  const enter = (making: boolean, act: () => { movedGuestData: boolean; isNew: boolean }) => {
     if (phase !== 'stage') return;
     setError(null);
-    setCreating(v.isNew);
+    setCreating(making);
     setPhase('loading');
     const c = openRef.current;
     if (c && c.preload !== 'auto') {
@@ -218,7 +226,7 @@ export function LoginStage() {
     }
     later(() => {
       try {
-        const r = signIn(v.email, v.password ? { password: v.password } : {});
+        const r = act();
         setWelcome({ moved: r.movedGuestData, isNew: r.isNew });
         setPhase('done');
         // A new account gets a moment for its confetti.
@@ -242,7 +250,7 @@ export function LoginStage() {
   // The form stays through the curtain lift so it can fade out instead of vanishing.
   const showForm = hydrated && (onStage || phase === 'opening' || phase === 'leaving');
   const formGone = phase === 'opening' || phase === 'leaving';
-  const signedInAlready = hydrated && account && phase === 'stage' && !welcome;
+  const signedInAlready = !DOWNLOAD && hydrated && account && phase === 'stage' && !welcome && !switching;
   const name = data.profile?.name;
 
   return (
@@ -359,16 +367,30 @@ export function LoginStage() {
             >
               <Reaction error={error} loading={phase === 'loading'} creating={creating} />
               {welcome?.isNew && (phase === 'done' || phase === 'opening') && <Confetti />}
-              {signedInAlready ? (
+              {DOWNLOAD ? (
+                <LockSteps
+                  name={name}
+                  locked={phase !== 'stage'}
+                  onError={setError}
+                  onDone={(how) => enter(how === 'made', () => ({ movedGuestData: false, isNew: how === 'made' }))}
+                  submitButton={(label, busy) => <LoginButton phase={phase} label={label} busy={busy} isNew={!!welcome?.isNew} />}
+                />
+              ) : signedInAlready ? (
                 <SignedIn name={name} email={account.email} onOpen={() => router.replace(where())} onOut={() => signOut()} />
               ) : (
                 <AuthSteps
+                  startEmail={switching ?? ''}
                   compact={shape === 'p'}
                   locked={phase !== 'stage'}
                   onError={setError}
                   onVerified={onVerified}
                   submitButton={(label, busy) => <LoginButton phase={phase} label={label} busy={busy} isNew={!!welcome?.isNew} />}
                 />
+              )}
+              {switching && account && phase === 'stage' && !welcome && (
+                <button type="button" onClick={() => router.replace('/me')} className="mt-1 w-full truncate rounded-full py-1.5 text-[11px] font-bold text-ink/55 transition hover:bg-white/60 hover:text-ink">
+                  Rehne de, {account.email} mein hi reh
+                </button>
               )}
               {welcome?.moved && phase !== 'stage' && (
                 <p className="mt-2 text-center text-[11px] font-bold text-ink/60" style={{ animation: 'fadeIn .4s both' }}>
@@ -437,7 +459,7 @@ function LoginButton({ phase, label, busy, isNew }: { phase: Phase; label: strin
       )}
       {done && (
         <span className="flex items-center gap-2" style={{ animation: 'pop .45s var(--ease-out-expo) both' }}>
-          <span className="grid size-6 place-items-center rounded-full bg-white text-skip">✓</span> {isNew ? 'Account ban gaya! 🎉' : 'Andar aa ja!'}
+          <span className="grid size-6 place-items-center rounded-full bg-white text-skip">✓</span> {isNew ? (DOWNLOAD ? 'Lock lag gaya! 🔒' : 'Account ban gaya! 🎉') : 'Andar aa ja!'}
         </span>
       )}
     </button>
@@ -449,7 +471,7 @@ function Reaction({ error, loading, creating }: { error: string | null; loading:
   const show = error
     ? { img: '/login/react-facepalm.webp', text: error }
     : loading
-      ? { img: '/login/react-watch.webp', text: creating ? 'Ruk, tera account bana raha hoon ⌚' : 'Ruk, tera plan khol raha hoon ⌚' }
+      ? { img: '/login/react-watch.webp', text: creating ? (DOWNLOAD ? 'Ruk, lock laga raha hoon ⌚' : 'Ruk, tera account bana raha hoon ⌚') : 'Ruk, tera plan khol raha hoon ⌚' }
       : null;
   if (!show) return null;
   return (

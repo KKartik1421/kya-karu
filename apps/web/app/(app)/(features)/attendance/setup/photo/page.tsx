@@ -6,13 +6,14 @@ import { useMemo, useRef, useState } from 'react';
 import { WEEKDAY_NAMES, addDays, to12h, type Weekday } from '@kyakaru/core/calendar';
 import { AiKeySheet } from '@/components/ai-key-sheet';
 import { Button, Card, PageHeader, inputClass } from '@/components/ui';
-import { countFreePhoto, freePhotosUsed, maskKey, ownKeyForRequest, useSavedKey } from '@/lib/ai-key';
+import { countFreePhoto, freePhotosUsed, keyComesFirst, maskKey, ownKeyForRequest, useSavedKey } from '@/lib/ai-key';
 import { buntySay } from '@/lib/bunty-bus';
 import { localToday } from '@/lib/model';
 import { draftIssues, mergeTimetable, planSave, toDraft, type Draft, type DraftClass, type DraftSubject, type RowIssue } from '@/lib/photo/convert';
 import { DEMO_RESULT, demoPhoto } from '@/lib/photo/demo';
 import { ACCEPT, importFile, type ImportError } from '@/lib/photo/files';
-import { tableToTimetable } from '@/lib/photo/grid';
+import { isUnknownTime, tableToTimetable, tidyPhotoRows } from '@/lib/photo/grid';
+import { readOnPhone } from '@/lib/photo/ocr';
 import { providerById } from '@/lib/photo/providers';
 import { useSharedHandoff } from '@/lib/shared-file';
 import type { ExtractedTimetable, PhotoError, PhotoReader } from '@/lib/photo/schema';
@@ -25,8 +26,8 @@ type AnyError = PhotoError | ImportError;
 
 const ERRORS: Record<AnyError, { title: string; text: string }> = {
   'not-configured': {
-    title: 'KYA KARU’s photo reader is off right now',
-    text: 'Add your own AI key to read photos (a Gemini key is free), or upload your timetable as Excel, Word, PDF or CSV, or type it in. Everything else in the app works as normal.',
+    title: 'That photo is too hard for the free reader',
+    text: 'Try a straighter, brighter photo with the whole table in frame. Or add your own AI key (Gemini’s is free, and I’ll show you how), upload Excel, Word, PDF or CSV, or type it in.',
   },
   'own-key-bad': { title: 'Your AI key didn’t work', text: 'Check you copied the whole key, and that it’s for the AI you picked. You can change it below.' },
   'own-key-credit': { title: 'Your AI key is out of credit', text: 'Top up that account, use a free Gemini key instead, or type the timetable in.' },
@@ -40,7 +41,7 @@ const ERRORS: Record<AnyError, { title: string; text: string }> = {
   unreadable: { title: 'I couldn’t read a timetable in that', text: 'Try a straighter, brighter photo with the whole table in frame. No glare, no fingers 🙏' },
   refused: { title: 'I couldn’t read that one', text: 'Try a different photo of the timetable, or type it in.' },
   failed: { title: 'Something went wrong on my side', text: 'Try again in a minute. Your photo was not saved.' },
-  offline: { title: 'No internet right now 📴', text: 'Reading a photo needs the net. Excel, Word, PDF, CSV and typing it in all work offline.' },
+  offline: { title: 'No internet right now 📴', text: 'The free reader couldn’t make that photo out, or isn’t saved on this phone yet. Excel, Word, PDF, CSV and typing it in all work offline.' },
 };
 
 const ISSUE: Record<RowIssue, string> = {
@@ -71,14 +72,17 @@ function PhotoFlow() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [keySheet, setKeySheet] = useState(false);
+  /** The photo the free reader read, in case the student wants an AI to try it instead. */
+  const [lastPhoto, setLastPhoto] = useState<File | null>(null);
 
   const start = (x: ExtractedTimetable, demo: boolean, from: string, by: string) => {
     setDraft(toDraft(x, data.subjects));
     setStage({ kind: 'review', demo, from, by });
   };
 
-  const onFile = async (file: File | undefined) => {
+  const onFile = async (file: File | undefined, ai = false) => {
     if (!file) return;
+    setLastPhoto(null);
     setPhoto(null);
     setStage({ kind: 'reading', what: file.type.startsWith('image/') ? 'photo' : 'file' });
     const got = await importFile(file);
@@ -90,8 +94,17 @@ function PhotoFlow() {
       return start(x, false, `your ${got.source} file`, `Read on your phone from your ${got.source} file. Free, no AI used.`);
     }
     setPhoto(got.preview);
-    if (!navigator.onLine) return setStage({ kind: 'error', error: 'offline' });
     setStage({ kind: 'reading', what: got.source });
+    if (!ai && !keyComesFirst()) {
+      const rows = (await readOnPhone(got.canvas)) ?? [];
+      // An empty box in a photo is a free period, not a merged cell.
+      const x = tableToTimetable(tidyPhotoRows(rows).map((r) => r.map((c) => c || '-')), true);
+      if (x.readable && x.classes.length > 2) {
+        setLastPhoto(file);
+        return start(x, false, `your ${got.source}`, 'Read free on your phone. The photo went nowhere.');
+      }
+    }
+    if (!navigator.onLine) return setStage({ kind: 'error', error: 'offline' });
     try {
       const res = await fetch('/api/timetable-photo', {
         method: 'POST',
@@ -168,7 +181,7 @@ function PhotoFlow() {
               </Button>
             )}
             <Button variant={stage.error === 'not-configured' ? 'soft' : 'accent'} onClick={() => fileRef.current?.click()}>
-              {stage.error === 'not-configured' ? 'Upload Excel, Word or PDF' : 'Try another photo or file'}
+              {stage.error === 'not-configured' ? 'Try another photo or file' : 'Try another photo or file'}
             </Button>
             <Button variant="soft" onClick={tryDemo}>
               Try the demo
@@ -180,7 +193,7 @@ function PhotoFlow() {
         </Card>
       )}
       {stage.kind === 'review' && draft && (
-        <Review draft={draft} setDraft={setDraft} photo={photo} demo={stage.demo} from={stage.from} by={stage.by} hasClasses={data.slots.length > 0} hasMarks={Object.keys(data.marks).length > 0} onSave={save} onRetake={() => fileRef.current?.click()} />
+        <Review draft={draft} setDraft={setDraft} photo={photo} demo={stage.demo} from={stage.from} by={stage.by} hasClasses={data.slots.length > 0} hasMarks={Object.keys(data.marks).length > 0} onSave={save} onRetake={() => fileRef.current?.click()} onAi={lastPhoto ? () => void onFile(lastPhoto, true) : undefined} />
       )}
     </main>
   );
@@ -241,17 +254,16 @@ function Pick({ onPick, onDemo, onKey }: { onPick: () => void; onDemo: () => voi
           <span className="block font-black">{saved ? 'Your own AI key is on' : 'Use your own AI (optional)'}</span>
           <span className="block text-xs text-mute">
             {saved
-              ? `${providerById(saved.provider)?.label} · ${maskKey(saved.key)} · used ${saved.first ? 'first' : 'when KYA KARU’s reader is off'}`
-              : 'Gemini (free), ChatGPT, Claude or DeepSeek key. Photos then use your key.'}
+              ? `${providerById(saved.provider)?.label} · ${maskKey(saved.key)} · used ${saved.first ? 'first' : 'when the free reader can’t'}`
+              : 'For messy photos the free reader can’t manage. A Gemini key is free.'}
           </span>
         </span>
         <span className="text-mute transition-transform group-hover:translate-x-1">→</span>
       </button>
 
       <p style={{ '--i': 4 } as React.CSSProperties} className="rounded-2xl bg-white/50 px-4 py-3 text-xs leading-relaxed text-mute">
-        🔒 <b className="text-ink">Privacy:</b> Excel, Word, CSV and most PDFs are read right here on your phone, sent nowhere. A photo or scanned PDF is sent once to
-        an AI to read it: KYA KARU&apos;s reader (Anthropic&apos;s Claude, or Google&apos;s Gemini as a free backup, which Google may use to improve its products), or your own
-        key&apos;s AI. KYA KARU doesn&apos;t keep the photo, only the timetable you confirm, and only on this phone.
+        🔒 <b className="text-ink">Privacy:</b> files and photos are read right here on your phone, sent nowhere. Only if your phone can&apos;t read a photo is it sent once
+        to an AI: your own key&apos;s, or KYA KARU&apos;s if one is switched on. KYA KARU doesn&apos;t keep the photo, only the timetable you confirm, and only on this phone.
       </p>
 
       <div style={{ '--i': 5 } as React.CSSProperties} className="flex flex-wrap items-center justify-center gap-3 text-sm">
@@ -284,7 +296,7 @@ function Reading({ photo, what }: { photo: string | null; what: string }) {
       <p className="text-lg font-black">
         Bunty is reading your {what}<span className="inline-block animate-pulse">…</span>
       </p>
-      <p className="text-xs text-mute">{what === 'file' ? 'Just a moment.' : 'Usually takes 10–30 seconds.'}</p>
+      <p className="text-xs text-mute">{what === 'file' ? 'Just a moment.' : '10–30 seconds. The first photo takes longer: the free reader downloads once (about 7 MB).'}</p>
     </div>
   );
 }
@@ -300,6 +312,7 @@ function Review({
   hasMarks,
   onSave,
   onRetake,
+  onAi,
 }: {
   draft: Draft;
   setDraft: (d: Draft) => void;
@@ -311,6 +324,8 @@ function Review({
   hasMarks: boolean;
   onSave: () => void;
   onRetake: () => void;
+  /** Lots wrong? Let an AI read the same photo. */
+  onAi?: () => void;
 }) {
   const [day, setDay] = useState<Weekday>(draft.classes[0]?.weekday ?? 1);
   const [zoom, setZoom] = useState(false);
@@ -318,6 +333,11 @@ function Review({
   const usedSubjects = draft.subjects.filter((s) => draft.classes.some((c) => c.subject === s.key));
   const todays = draft.classes.filter((c) => c.weekday === day);
 
+  // A time the reader couldn't make out is the same for every class in that period: fill it once.
+  const setTime = (c: DraftClass, edge: 'start' | 'end', time: string) =>
+    isUnknownTime(c[edge])
+      ? setDraft({ ...draft, classes: draft.classes.map((x) => ({ ...x, start: x.start === c[edge] ? time : x.start, end: x.end === c[edge] ? time : x.end })) })
+      : setClass(c.key, { [edge]: time });
   const setClass = (key: string, p: Partial<DraftClass>) => setDraft({ ...draft, classes: draft.classes.map((c) => (c.key === key ? { ...c, ...p } : c)) });
   const setSubject = (key: string, p: Partial<DraftSubject>) => setDraft({ ...draft, subjects: draft.subjects.map((s) => (s.key === key ? { ...s, ...p } : s)) });
   const removeClass = (key: string) => setDraft({ ...draft, classes: draft.classes.filter((c) => c.key !== key) });
@@ -363,6 +383,11 @@ function Review({
         <button onClick={onRetake} className="text-xs font-bold text-mute hover:text-ink">
           📷 Use a different photo or file
         </button>
+        {onAi && (
+          <button onClick={onAi} className="ml-4 text-xs font-bold text-indigo hover:underline">
+            ✨ Lots wrong? Read it with AI
+          </button>
+        )}
       </div>
 
       <div className="space-y-5">
@@ -426,9 +451,9 @@ function Review({
               return (
                 <li key={c.key} className={`space-y-2 rounded-2xl p-2.5 transition-colors ${issue ? 'bg-must/10 ring-1 ring-must/40' : 'bg-white/50'}`}>
                   <div className="flex items-center gap-2">
-                    <input aria-label="Starts" type="time" className={`${inputClass} w-[7.2rem]`} value={c.start} onChange={(e) => setClass(c.key, { start: e.target.value })} />
+                    <input aria-label="Starts" type="time" className={`${inputClass} w-[7.2rem]`} value={isUnknownTime(c.start) ? '' : c.start} onChange={(e) => setTime(c, 'start', e.target.value)} />
                     <span className="text-mute">–</span>
-                    <input aria-label="Ends" type="time" className={`${inputClass} w-[7.2rem]`} value={c.end} onChange={(e) => setClass(c.key, { end: e.target.value })} />
+                    <input aria-label="Ends" type="time" className={`${inputClass} w-[7.2rem]`} value={isUnknownTime(c.end) ? '' : c.end} onChange={(e) => setTime(c, 'end', e.target.value)} />
                     <button onClick={() => removeClass(c.key)} aria-label="Delete class" className="ml-auto grid size-10 shrink-0 place-items-center rounded-full text-mute transition-all hover:rotate-90 hover:bg-must/10 hover:text-must">
                       ✕
                     </button>
@@ -444,7 +469,7 @@ function Review({
                     </select>
                     <input aria-label="Room" className={inputClass} placeholder="Room" value={c.room} onChange={(e) => setClass(c.key, { room: e.target.value })} />
                   </div>
-                  {issue && <p className="text-xs font-bold text-must">⚠ {ISSUE[issue]}</p>}
+                  {issue && <p className="text-xs font-bold text-must">⚠ {isUnknownTime(c.start) || isUnknownTime(c.end) ? 'I couldn’t read this time. Fill it once, every class in this period gets it.' : ISSUE[issue]}</p>}
                   {!issue && c.start && c.end && <p className="text-[11px] text-mute">{to12h(c.start)} – {to12h(c.end)}</p>}
                 </li>
               );
@@ -463,7 +488,7 @@ function Review({
                 : 'This replaces the weekly classes you have now.'}
             </p>
           )}
-          <Button variant="accent" className="w-full shadow-[0_12px_30px_rgb(91_61_245/0.35)]" disabled={issues.size > 0 || draft.classes.length === 0} onClick={onSave}>
+          <Button variant="accent" className="w-full shadow-[0_12px_30px_rgb(91_61_245/0.35)] disabled:bg-[#b3a8ee] disabled:opacity-100" disabled={issues.size > 0 || draft.classes.length === 0} onClick={onSave}>
             {issues.size > 0 ? `Fix ${issues.size} ${issues.size === 1 ? 'row' : 'rows'} to save` : `Looks right, save ${draft.classes.length} classes ✓`}
           </Button>
         </div>

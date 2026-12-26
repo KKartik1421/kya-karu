@@ -13,7 +13,7 @@ export function otherPlanned(model: AttendanceModel, data: AppData, today: IsoDa
   const seen = new Set<string>();
   return (data.leaves ?? [])
     .filter((l) => l.id !== exceptId)
-    .flatMap((l) => leaveSessions(model.sessions, data.marks, l, today))
+    .flatMap((l) => leaveSessions(model.open, data.marks, l, today))
     .filter((s) => {
       const k = sessionKey(s.date, s.slotId);
       if (seen.has(k)) return false;
@@ -31,10 +31,10 @@ export function leaveOptions(data: AppData) {
 }
 
 export function impactOf(model: AttendanceModel, data: AppData, today: IsoDate, from: IsoDate, to: IsoDate, exceptId: string | null): LeaveImpact {
-  const missed = leaveSessions(model.sessions, data.marks, { from, to }, today);
+  const missed = leaveSessions(model.open, data.marks, { from, to }, today);
   const missedKeys = new Set(missed.map((s) => sessionKey(s.date, s.slotId)));
   const others = otherPlanned(model, data, today, exceptId).filter((s) => !missedKeys.has(sessionKey(s.date, s.slotId)));
-  const base: Record<string, AttendanceInput> = others.length ? withPlannedLeave(model.inputs, others) : model.inputs;
+  const base: Record<string, AttendanceInput> = others.length ? withPlannedLeave(model.base, others) : model.base;
   return leaveImpact(base, missed, leaveOptions(data));
 }
 

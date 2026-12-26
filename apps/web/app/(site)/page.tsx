@@ -12,6 +12,7 @@ import { VelocityMarquee } from '@/components/site/velocity-marquee';
 import { GUIDE_MEDIA } from '@/lib/mascots';
 import { SiteFooter as Footer } from '@/components/site/site-footer';
 import { BuntyExtensionCard } from '@/components/bunty-extension-card';
+import { DOWNLOAD, TELEGRAM, forDownload, forEdition } from '@/lib/edition';
 import { TelegramShowcase } from '@/components/site/telegram-showcase';
 
 
@@ -26,7 +27,7 @@ export const metadata: Metadata = {
  * guide and phase comes from the registry (ADR 0011), so new features show up here on their own.
  */
 export default function SitePage() {
-  const features = visibleFeatures();
+  const features = visibleFeatures().map((f) => forEdition(f));
   const live = features.filter(isOpenable);
   const phases = [...new Set(features.map((f) => f.phase))].sort((a, b) => a - b);
   const cards: SquadCard[] = [
@@ -87,6 +88,7 @@ export default function SitePage() {
       )}
 
       {/* Bunty outside the app: Telegram on the phone (ADR 0056), the extension in the browser (ADR 0051, 0052) */}
+      {TELEGRAM && (
       <section id="extension" className="px-5 py-16 md:pr-12 md:pl-28">
         <div data-reveal className="reveal mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -95,28 +97,31 @@ export default function SitePage() {
               <SplitLines lines={['App band ho,', 'Bunty chalu.']} />
             </h2>
           </div>
-          <p className="max-w-[40ch] text-[15px] leading-[1.45] text-[#55514b]">Two ways Bunty reaches you with KYA KARU closed. Your plan comes when you choose: the night before, in the morning, or before your first class.</p>
+          <p className="max-w-[40ch] text-[15px] leading-[1.45] text-[#55514b]">{DOWNLOAD ? 'Bunty reaches you with KYA KARU closed.' : 'Two ways Bunty reaches you with KYA KARU closed.'} Your plan comes when you choose: the night before, in the morning, or before your first class.</p>
         </div>
         <div className="space-y-5">
           <div data-reveal className="reveal">
             <TelegramShowcase />
           </div>
-          <div data-reveal className="reveal">
-            <BuntyExtensionCard variant="site" />
-          </div>
+          {!DOWNLOAD && (
+            <div data-reveal className="reveal">
+              <BuntyExtensionCard variant="site" />
+            </div>
+          )}
         </div>
       </section>
+      )}
 
       <WholePackage features={features} />
       <WhyNotCalendar />
       <JustAHelper />
 
-      <section id="squad" className="bg-[linear-gradient(#e9e6e1,#f1efec_60%,#f4f3f1)] pt-24 pb-20">
+      <section id="squad" className="bg-[linear-gradient(#e9e6e1,#f1efec_60%,#f4f3f1)] pt-16 pb-14 md:pt-24 md:pb-20">
         <SectionHead n="06" title={['The', 'squad']} text={`${SHERU.name} leads. Each guide runs one part of hostel life. More join every phase, and they all live in one app.`} />
         <SquadTrack cards={cards} />
       </section>
 
-      <section id="roadmap" className="px-5 py-24 md:pr-12 md:pl-28">
+      <section id="roadmap" className="px-5 py-16 md:py-24 md:pr-12 md:pl-28">
         <SectionHead n="07" title={['Survive college.', 'Build your future.']} text="We start with the question you ask every morning, then add one guide at a time." flush />
         <ol className="mt-12 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           {phases.map((p, i) => {
@@ -273,7 +278,7 @@ function LiveFeature({ f, anchor }: { f: Feature; anchor: string }) {
                 </span>
               </h2>
               <p className="mt-6 max-w-[46ch] text-[16px] leading-[1.45] text-[#55514b]">
-                {f.guide.name} knows your timetable, your exams, your holidays and the target <b>you</b> picked. He plans every class for the week and the whole semester, and redoes the plan the moment you mark one. He even texts you on Telegram. Tap the 🎤 and just say{' '}
+                {f.guide.name} knows your timetable, your exams, your holidays and the target <b>you</b> picked. He plans every class for the week and the whole semester, and redoes the plan the moment you mark one. {TELEGRAM ? 'He even texts you on Telegram. ' : ''}Tap the 🎤 and just say{' '}
                 <i className="font-dev not-italic">“aaj sir nahi aaye”</i>. {f.tagline}
               </p>
             </div>
@@ -403,14 +408,15 @@ function PhoneMock({ guide, avatar }: { guide: string; avatar?: string | undefin
 /** Every guide, described the way Bunty is: what they'll do for you. Built from the registry (ADR 0011). */
 function WholePackage({ features }: { features: readonly Feature[] }) {
   return (
-    <section id="package" className="px-5 py-24 md:pr-12 md:pl-28">
+    <section id="package" className="px-5 py-16 md:py-24 md:pr-12 md:pl-28">
       <div className="grid gap-10 lg:grid-cols-[1.1fr_.9fr] lg:items-end">
         <SectionHead n="03" title={['Not just attendance.', 'The whole package.']} text={`${SHERU.name} leads a squad of ${features.length} guides, one for every part of hostel life. ${features.filter(isOpenable).map((f) => f.guide.name).join(', ')} is live now; the rest join one phase at a time, in the same app.`} flush />
         <p data-reveal className="reveal max-w-[34ch] text-[clamp(20px,2vw,28px)] leading-[1.15] font-black uppercase [font-stretch:115%]">
           Bunks, money, study, career, food and your head. <span className="text-indigo">One squad. One app.</span>
         </p>
       </div>
-      <div className="mt-12 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      {/* On phones: one row to swipe, not seven screens to scroll */}
+      <div className="mt-8 grid gap-3 sm:mt-12 sm:grid-cols-2 xl:grid-cols-3 max-sm:-mx-5 max-sm:flex max-sm:snap-x max-sm:snap-mandatory max-sm:overflow-x-auto max-sm:px-5 max-sm:pb-4 max-sm:[scrollbar-width:none] max-sm:pt-4">
         {features.map((f, i) => {
           const media = GUIDE_MEDIA[f.guide.id];
           const live = isOpenable(f);
@@ -418,7 +424,7 @@ function WholePackage({ features }: { features: readonly Feature[] }) {
             // Three layers so their motions never fight: reveal (scroll-in), float (idle drift), card (hover).
             // The hover is read on the outer frame, which never moves: a card that lifts out from under
             // a still cursor would otherwise drop back, lift again, and flicker.
-            <div key={f.id} data-reveal className="reveal group" style={{ '--d': `${(i % 3) * 80}ms` } as React.CSSProperties}>
+            <div key={f.id} data-reveal className="reveal group max-sm:w-[82vw] max-sm:shrink-0 max-sm:snap-center" style={{ '--d': `${(i % 3) * 80}ms` } as React.CSSProperties}>
             <div className="h-full animate-[float_7s_ease-in-out_infinite] group-hover:[animation-play-state:paused] motion-reduce:animate-none" style={{ animationDelay: `${-i * 1.3}s` }}>
             <article
               style={{ background: PACK_TINTS[i % PACK_TINTS.length] }}
@@ -471,7 +477,7 @@ function WholePackage({ features }: { features: readonly Feature[] }) {
 
 const PACK_TINTS = ['#e4dcf9', '#e3d6c8', '#cfd5e6', '#d4dcd0', '#e6d9cf', '#dcd3e4', '#d0d9de'];
 
-const COMPARE: [string, boolean][] = [
+const ALL_COMPARE: [string, boolean][] = [
   ['Knows your college’s 75% rule, and your own target', false],
   ['Tells you if you can bunk today, per subject', false],
   ['Plans your bunks for the week and the whole semester', false],
@@ -484,6 +490,8 @@ const COMPARE: [string, boolean][] = [
   ['Mark a class in 3 taps from Telegram', false],
   ['Warns you the moment you bunk a must-go class', false],
   ['Syllabus over early? Freezes that subject’s % as final', false],
+  ['HOD gives attendance for a seminar or fest: those days count', false],
+  ['Bunked a month? Plans your way back, with a date', false],
   ['Teacher on leave for 2 weeks: drops just their classes', false],
   ['Teachers swapped slots: counts the class actually taught', false],
   ['A lenient prof’s subject kept apart, with your own aim', false],
@@ -494,6 +502,11 @@ const COMPARE: [string, boolean][] = [
   ['Shows when your class is', true],
 ];
 
+const COMPARE = DOWNLOAD ? ALL_COMPARE.filter(([row]) => forDownload([row]).length > 0) : ALL_COMPARE;
+
+/** Rows a phone shows before "more things Bunty does". */
+const SHORT_COMPARE = 6;
+
 const WHY = [
   { e: '🙋', t: 'It answers, not just reminds', s: 'A calendar pings you at 9. Bunty tells you if you can skip it, and what it does to your %. Same for money, exams and the trip home.' },
   { e: '🛺', t: 'Made for Indian colleges', s: 'The 75% rule, labs, Tatkal timings, local holidays, Hinglish. Things no global app knows about your hostel life.' },
@@ -502,7 +515,7 @@ const WHY = [
 
 function WhyNotCalendar() {
   return (
-    <section id="why" className="px-5 py-24 md:pr-12 md:pl-28">
+    <section id="why" className="px-5 py-16 md:py-24 md:pr-12 md:pl-28">
       <div className="grid gap-12 lg:grid-cols-2 lg:items-end">
         <SectionHead n="04" title={['Not your average', 'calendar app.']} text="Google Calendar knows when DBMS is. It has no idea if you can skip it, whether your money lasts till the 30th, or when to book the train home. KYA KARU knows your numbers and does the maths for you." flush />
         <p data-reveal className="reveal max-w-[40ch] text-[clamp(20px,2vw,28px)] leading-[1.15] font-black uppercase [font-stretch:115%]">
@@ -510,13 +523,13 @@ function WhyNotCalendar() {
         </p>
       </div>
       <p data-reveal className="reveal mt-14 text-[11px] font-black tracking-[.3em] text-mute uppercase">Why you&apos;d actually use it</p>
-      <div className="mt-4 grid gap-3 md:grid-cols-3">
+      <div className="mt-4 grid gap-3 md:grid-cols-3 max-sm:-mx-5 max-sm:flex max-sm:snap-x max-sm:snap-mandatory max-sm:overflow-x-auto max-sm:px-5 max-sm:pb-4 max-sm:[scrollbar-width:none]">
         {WHY.map((w, i) => (
           <div
             key={w.t}
             data-reveal
             style={{ '--d': `${i * 80}ms` } as React.CSSProperties}
-            className="reveal group relative overflow-hidden rounded-[24px] bg-ink p-6 text-white"
+            className="reveal group relative overflow-hidden rounded-[24px] bg-ink p-6 text-white max-sm:w-[82vw] max-sm:shrink-0 max-sm:snap-center"
           >
             <span aria-hidden className="pointer-events-none absolute -right-8 -bottom-10 text-[120px] leading-none font-black text-white/[.06] transition-transform duration-700 group-hover:-translate-y-2 [font-stretch:125%]">
               {String(i + 1).padStart(2, '0')}
@@ -528,6 +541,7 @@ function WhyNotCalendar() {
         ))}
       </div>
       <div data-reveal className="reveal mt-12 overflow-hidden rounded-[28px] bg-bone-2 shadow-[0_1px_0_var(--color-line)]">
+        <input type="checkbox" id="all-compare" className="peer sr-only" aria-label="Show the whole list" />
         <div className="grid grid-cols-[1fr_auto_auto] items-center gap-x-4 border-b border-line px-5 py-3 text-[10px] font-bold tracking-[.25em] text-mute uppercase md:gap-x-10">
           <span>What you need</span>
           <span className="w-16 text-center md:w-24">Calendar</span>
@@ -538,7 +552,7 @@ function WhyNotCalendar() {
             key={row}
             data-reveal
             style={{ '--d': `${i * 50}ms` } as React.CSSProperties}
-            className="reveal group grid grid-cols-[1fr_auto_auto] items-center gap-x-4 border-b border-line px-5 py-3.5 transition-colors last:border-0 hover:bg-white md:gap-x-10"
+            className={`reveal group grid grid-cols-[1fr_auto_auto] items-center gap-x-4 border-b border-line px-5 py-3.5 transition-colors last:border-0 hover:bg-white md:gap-x-10 ${i >= SHORT_COMPARE && !cal ? 'max-md:hidden max-md:peer-checked:grid' : ''}`}
           >
             <span className="text-[15px] leading-snug font-bold">{row}</span>
             <span className={`w-16 text-center text-lg md:w-24 ${cal ? '' : 'text-ink/25'}`}>{cal ? '✓' : '✕'}</span>
@@ -547,6 +561,9 @@ function WhyNotCalendar() {
             </span>
           </div>
         ))}
+        <label htmlFor="all-compare" className="block cursor-pointer py-4 text-center text-sm font-black text-indigo peer-checked:hidden peer-focus-visible:underline md:hidden">
+          + {COMPARE.length - SHORT_COMPARE - 1} more things Bunty does
+        </label>
       </div>
     </section>
   );
@@ -554,11 +571,11 @@ function WhyNotCalendar() {
 
 const HELPER = [
   { e: '🧮', t: 'Maths by code, not vibes', s: 'Every %, safe bunk and “out of reach” is calculated exactly from your marks. The AI never guesses a number.' },
-  { e: '🤏', t: 'AI only where it helps', s: 'Reading a timetable photo and understanding “kal pehli do nahi gaya”. Everything else works with no AI at all.' },
-  { e: '🔒', t: 'Your data stays on your phone', s: 'Sign up with your email (a code + your password) to keep your own plan. Your timetable and marks still live on your phone, not on our servers.' },
+  { e: '🤏', t: 'AI only where it helps', s: 'Timetable photos are read on your phone, free. AI steps in only for a messy photo or a chat beyond Bunty’s phrases.' },
+  { e: '🔒', t: DOWNLOAD ? 'Your data stays on your laptop' : 'Your data stays on your phone', s: DOWNLOAD ? `No sign-up, no account. Lock the app with a PIN or password; your timetable and marks stay on this laptop.${TELEGRAM ? ' Connect Telegram and only the next 7 days’ plan goes to Bunty’s bot.' : ''}` : 'Sign up with your email (a code + your password) to keep your own plan. Your timetable and marks still live on your phone, not on our servers.' },
   { e: '📴', t: 'Works on any phone, even offline', s: 'Install it and it opens with no internet. Hostel Wi-Fi gone? Bunks still work.' },
   { e: '🗣️', t: 'Talks like your friend', s: 'Hinglish or English, typed or spoken. “Aaj sir nahi aaye” is enough.' },
-  { e: '🪙', t: 'Free to use', s: 'Typing, files and every number are free. Photo reading can even run on your own free AI key.' },
+  { e: '🪙', t: 'Free to use', s: 'Typing, files and every number are free. So is reading your timetable photo, right on your phone.' },
 ];
 
 function JustAHelper() {
@@ -577,13 +594,13 @@ function JustAHelper() {
           you, so college feels a little easier.
         </p>
       </div>
-      <div className="relative mt-12 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="relative mt-8 grid gap-3 sm:mt-12 sm:grid-cols-2 lg:grid-cols-3 max-sm:-mx-5 max-sm:flex max-sm:snap-x max-sm:snap-mandatory max-sm:overflow-x-auto max-sm:px-5 max-sm:pb-4 max-sm:[scrollbar-width:none]">
         {HELPER.map((h, i) => (
           <div
             key={h.t}
             data-reveal
             style={{ '--d': `${i * 70}ms` } as React.CSSProperties}
-            className="reveal group"
+            className="reveal group max-sm:w-[82vw] max-sm:shrink-0 max-sm:snap-center"
           >
             <div className="h-full rounded-[24px] bg-white/[.06] p-5 ring-1 ring-white/10 transition-[transform,background-color,box-shadow] duration-500 ease-[cubic-bezier(.16,1,.3,1)] group-hover:-translate-y-1 group-hover:bg-white/[.1] group-hover:ring-indigo">
               <span className="inline-block text-3xl transition-transform duration-500 group-hover:scale-125 group-hover:-rotate-12">{h.e}</span>

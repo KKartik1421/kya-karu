@@ -11,7 +11,8 @@
     "build": "turbo run build",
     "test": "turbo run test",
     "typecheck": "turbo run typecheck",
-    "check": "turbo run typecheck test"
+    "check": "turbo run typecheck test",
+    "download": "pnpm --filter @kyakaru/web download:build && pnpm --filter @kyakaru/web download:start"
   },
   "devDependencies": {
     "turbo": "^2.11.17",

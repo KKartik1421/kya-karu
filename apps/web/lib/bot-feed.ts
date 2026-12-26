@@ -12,7 +12,7 @@ import { addDays, compareDates, type IsoDate } from '@kyakaru/core/calendar';
 import { percent, safeSkips } from '@kyakaru/core/attendance';
 import { buntyPrefs } from './bunty';
 import { buntyReply } from './bunty-chat';
-import { leaveOn, type AttendanceModel } from './model';
+import { dutyOn, isChill, leaveOn, localToday, type AttendanceModel } from './model';
 import { tripName } from './trips';
 import { newId, type AppData } from './store';
 
@@ -44,13 +44,20 @@ export function buildBotFeed(data: AppData, model: AttendanceModel, plan: DaysPl
     const s = data.subjects.find((x) => x.id === id);
     return s?.code || s?.name || 'Class';
   };
+  // Chill mode: quiet until the day the student starts; /routine still answers (ADR 0061).
+  const chill = isChill(data, today);
+  const starts = data.chill?.until;
+  const quietOn = (date: IsoDate) => chill && (!starts || date < starts);
   const days: BotDay[] = [];
   // The last 3 days too, so /mark in Telegram can catch up a missed evening (Friday's, on a Monday).
   for (let date = addDays(today, -BACK_DAYS); date <= end; date = addDays(date, 1)) {
     const past = compareDates(date, today) < 0;
     const sessions = model.sessions.filter((s) => s.date === date).sort((a, b) => a.start.localeCompare(b.start));
     const rec = plan.days.find((d) => d.date === date)?.recommendation;
-    const classes = sessions.map((s) => {
+    // Attendance is given that day: one line instead of a plan, and nothing to mark.
+    const duty = past ? undefined : dutyOn(data, date);
+    const given = duty?.credit === 'attended' && sessions.length > 0;
+    const classes = (given ? [] : sessions).map((s) => {
       const key = sessionKey(s.date, s.slotId);
       const mark = data.marks[key] as BotMark | undefined;
       const r = rec?.classes.find((c) => c.classId === s.slotId);
@@ -63,7 +70,8 @@ export function buildBotFeed(data: AppData, model: AttendanceModel, plan: DaysPl
         ...(mark ? { mark } : {}),
       };
     });
-    const notes: string[] = [];
+    const notes: string[] = given ? [en ? `🎓 ${duty!.name}: attendance is given, no class to worry about` : `🎓 ${duty!.name}: attendance mil rahi hai, class ki tension nahi`] : [];
+    if (starts === date) notes.push(en ? '🚀 Your comeback starts today' : '🚀 Aaj se comeback start');
     const tomorrow = addDays(date, 1);
     for (const e of past ? [] : model.entries) {
       if (e.from !== tomorrow) continue;
@@ -72,7 +80,7 @@ export function buildBotFeed(data: AppData, model: AttendanceModel, plan: DaysPl
     }
     if (!classes.length && !notes.length) continue;
     if (past && classes.every((c) => c.mark)) continue; // nothing left to mark there
-    days.push({ date, classes, ...(notes.length ? { notes: notes.slice(0, 3) } : {}), ...(leaveOn(data, date) ? { away: true } : {}) });
+    days.push({ date, classes, ...(notes.length ? { notes: notes.slice(0, 3) } : {}), ...(quietOn(date) || leaveOn(data, date) || (duty && !given) ? { away: true } : {}) });
   }
 
   const trips = (data.leaves ?? [])
@@ -82,8 +90,8 @@ export function buildBotFeed(data: AppData, model: AttendanceModel, plan: DaysPl
 
   const o = model.planOverall;
   const pct = o ? percent(o.attended, o.held) : null;
-  const summary = o && pct !== null ? (en ? `Overall ${Math.floor(pct)}% · ${Math.max(0, safeSkips(o))} safe bunks left` : `Overall ${Math.floor(pct)}% · ${Math.max(0, safeSkips(o))} safe bunk bache`) : undefined;
-  return { v: 1, lang, days, trips, until: end, ...(summary ? { summary } : {}) };
+  const summary = o && pct !== null && !chill ? (en ? `Overall ${Math.floor(pct)}% · ${Math.max(0, safeSkips(o))} safe bunks left` : `Overall ${Math.floor(pct)}% · ${Math.max(0, safeSkips(o))} safe bunk bache`) : undefined;
+  return { v: 1, lang, days, trips, until: end, ...(chill && !starts ? { quiet: true } : {}), ...(summary ? { summary } : {}) };
 }
 
 export interface Applied {
@@ -145,7 +153,9 @@ export function applyInbox(start: AppData, inbox: readonly InboxItem[], feed: Bo
       }
     } else {
       // Typed: Bunty's own phrases understand it ("aaj DBMS nahi gaya"); no AI, nothing sent anywhere.
-      const r = buntyReply(item.text, data, today);
+      // "aaj" means the day it was typed, not the day the app is opened.
+      const typed = localToday(new Date(item.at));
+      const r = buntyReply(item.text, data, typed < today ? typed : today);
       if (r.change) {
         data = r.change(data);
         texts++;

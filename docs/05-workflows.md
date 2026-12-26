@@ -17,13 +17,13 @@ How to work on KYA KARU day to day. **Last updated:** 2026-12-19
 
 ## Photo reading settings (optional)
 
-Excel, Word, CSV and text PDFs work with no setup. Reading **photos** needs at least one AI reader ([ADR 0025](decisions/0025-photo-reader-chain-own-keys-files.md)):
+Files and photos work with no setup: photos are read on the phone ([ADR 0063](decisions/0063-photos-read-on-the-phone.md)). `next.config.ts` copies the reader's files to `apps/web/public/ocr/` (not committed). The AI settings below are only a backup for photos the phone can't read, and cost the owner ([ADR 0025](decisions/0025-photo-reader-chain-own-keys-files.md)):
 
 1. Copy `apps/web/.env.example` to `apps/web/.env.local` (never committed).
 2. Pick what to use:
    - **Your Claude account (paid):** run `ant auth login` in your own terminal (or set `ANTHROPIC_API_KEY`). Each photo is one Opus call on your account.
    - **Free backup:** put a Google AI Studio key in `GEMINI_API_KEY`. On Google's free plan, Google may use the photos to improve its products.
-   - **No paid reading at all:** set `PHOTO_READERS=none`. Students then add their own AI key in the app ("Use your own AI"), or upload files.
+   - **No reading on the owner's keys (the choice since 2026-12-26):** leave the keys empty, or set `PHOTO_READERS=none`. Students then add their own AI key in the app ("Use your own AI"), or upload files.
    - **A few free photos per student:** `PHOTO_FREE_LIMIT=2` (counted on the device until sign-in exists).
 3. Restart `pnpm dev`.
 
@@ -38,6 +38,10 @@ Bunty's chat uses the same readers for messages his phrases miss (`CHAT_READERS`
 | `pnpm test` | Tests only |
 | `pnpm build` | Production build of the web app |
 | `pnpm --filter @kyakaru/core test:watch` | Re-runs core tests on every save |
+
+## The download version (ADR 0064)
+
+`pnpm download` builds and starts the version students get from GitHub, at http://localhost:3002. It has its own build folder (`.next-download`) and its own saved data, so it never touches the normal app. Its settings are in `apps/web/download.env`: that file is public, so never put a key in it.
 
 ## Adding things
 
@@ -81,7 +85,21 @@ New screen? Add it to `apps/web/lib/offline-pages.ts`; `pnpm check` fails until 
   2b. **Or** make a free [Brevo](https://www.brevo.com) account, verify the sender address (Senders → Add), then SMTP & API → API keys → Generate. Put it in `BREVO_API_KEY`, and the sender address in `MAIL_FROM`. (Or Resend: `RESEND_API_KEY`, needs your own domain.)
   3. Restart the app and log in with your own email once to see the email arrive.
 
+### Before launch: stop login email abuse (ADR 0060)
+
+The limits work by themselves. On Vercel, add both free services for full protection, as environment variables on the live site:
+
+1. **Shared counts:** make a free Redis database at [Upstash](https://upstash.com), open its REST API section, and copy the URL and token into `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`.
+   The same counts limit our own AI key: `AI_DAILY_LIMIT` calls a day in all (default 500, [ADR 0062](decisions/0062-health-check-limits-headers-backup.md)).
+2. **Human check:** in [Cloudflare](https://dash.cloudflare.com) → Turnstile, add a widget (Managed) for your domain. Put the site key in `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and the secret key in `TURNSTILE_SECRET_KEY`, then deploy again (the site key is built into the page).
+3. `MAIL_DAILY_LIMIT`: keep it under your email plan's daily number (250 suits Brevo's free 300).
+4. Not on Vercel? Set `CLIENT_IP_HEADER` to the header your proxy sets. Without it everyone shares one limit of 40 codes an hour.
+
+To try the human check locally, use Cloudflare's public test keys: site `1x00000000000000000000AA`, secret `1x0000000000000000000000000000000AA`.
+
 ## Bunty on Telegram (ADR 0056)
+
+**Online (ADR 0065):** `pnpm --filter @kyakaru/bot online` puts it on Cloudflare; steps in [launch-setup.md](launch-setup.md). While it is online, a bot on a computer with the same token gets no messages. The steps below are for a computer.
 
 - **Try it with no Telegram (test mode):** `pnpm --filter @kyakaru/bot dev` and `pnpm dev`. Bunty's section → **Bunty on Telegram** → Connect. In test mode the Start link can't open a real bot; pretend Start with `POST http://127.0.0.1:3011/dev/update` (header `x-kk-secret: kyakaru-dev-secret`, body `{"message":{"message_id":1,"chat":{"id":1},"text":"/start <code>"}}`), and read what Bunty sent at `POST /dev/outbox`.
 - **Run it here:** the Browser pane's launch entry `bot` (or `pnpm --filter @kyakaru/bot dev`). After changing `apps/bot/.env`, restart it (stop and start `bot` again): it reads the file only when it starts. The Telegram page shows "Bot online · @name", "Test mode" or "Bot band hai".

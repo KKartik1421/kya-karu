@@ -1,6 +1,6 @@
 /**
  * Turns whatever the student picks into either a table (read here, free, no AI)
- * or an image (sent to an AI reader). ADR 0025. Runs in the browser; the heavy
+ * or an image (read on the phone by ocr.ts, or by an AI if that can't). ADR 0025, 0063. Runs in the browser; the heavy
  * libraries load only when that kind of file is picked.
  */
 'use client';
@@ -9,7 +9,7 @@ import { placedToRows, type PlacedText } from './grid';
 
 export type ImportResult =
   | { readonly kind: 'table'; readonly rows: string[][]; readonly source: string }
-  | { readonly kind: 'image'; readonly data: string; readonly preview: string; readonly source: string }
+  | { readonly kind: 'image'; readonly data: string; readonly preview: string; readonly canvas: HTMLCanvasElement; readonly source: string }
   | { readonly kind: 'error'; readonly error: ImportError };
 
 export type ImportError = 'unsupported' | 'old-excel' | 'no-table' | 'broken';
@@ -19,13 +19,28 @@ export const ACCEPT = 'image/*,.pdf,.csv,.tsv,.txt,.xlsx,.docx,application/pdf';
 
 const ext = (name: string) => name.toLowerCase().split('.').pop() ?? '';
 
-/** Shrinks a photo to ≤ 1600 px and JPEG, so it uploads fast on hostel Wi-Fi. */
-export function canvasToJpeg(canvas: HTMLCanvasElement): { data: string; preview: string } {
-  const preview = canvas.toDataURL('image/jpeg', 0.85);
-  return { data: preview.slice(preview.indexOf(',') + 1), preview };
+/** Bigger than what's uploaded: small print reads better, and this copy never leaves the phone. */
+const READ_SIZE = 2200;
+
+function drawn(img: HTMLImageElement | HTMLCanvasElement, w: number, h: number, most: number): HTMLCanvasElement {
+  const scale = Math.min(1, most / Math.max(w, h));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(w * scale);
+  canvas.height = Math.round(h * scale);
+  const g = canvas.getContext('2d')!;
+  g.fillStyle = '#fff'; // see-through screenshots would turn black
+  g.fillRect(0, 0, canvas.width, canvas.height);
+  g.drawImage(img, 0, 0, canvas.width, canvas.height);
+  return canvas;
 }
 
-export async function shrinkImage(file: Blob): Promise<{ data: string; preview: string }> {
+/** The copy to read here, and a ≤ 1600 px JPEG that uploads fast on hostel Wi-Fi if an AI has to. */
+function photoFrom(canvas: HTMLCanvasElement): { data: string; preview: string; canvas: HTMLCanvasElement } {
+  const preview = drawn(canvas, canvas.width, canvas.height, 1600).toDataURL('image/jpeg', 0.85);
+  return { data: preview.slice(preview.indexOf(',') + 1), preview, canvas };
+}
+
+async function openImage(file: Blob): Promise<ReturnType<typeof photoFrom>> {
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
@@ -34,12 +49,7 @@ export async function shrinkImage(file: Blob): Promise<{ data: string; preview: 
       i.onerror = reject;
       i.src = url;
     });
-    const scale = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.round(img.naturalWidth * scale);
-    canvas.height = Math.round(img.naturalHeight * scale);
-    canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height);
-    return canvasToJpeg(canvas);
+    return photoFrom(drawn(img, img.naturalWidth, img.naturalHeight, READ_SIZE));
   } finally {
     URL.revokeObjectURL(url);
   }
@@ -158,15 +168,15 @@ async function readPdf(file: File): Promise<ImportResult> {
       const rows = placedToRows(items);
       if (rows.length > 1) return { kind: 'table', rows, source: 'PDF' };
     }
-    // A scanned PDF has no text: send its first page as a picture to the AI reader.
+    // A scanned PDF has no text: treat its first page as a photo.
     const page = await doc.getPage(1);
     const base = page.getViewport({ scale: 1 });
-    const viewport = page.getViewport({ scale: Math.min(3, 1600 / Math.max(base.width, base.height)) });
+    const viewport = page.getViewport({ scale: Math.min(3, READ_SIZE / Math.max(base.width, base.height)) });
     const canvas = document.createElement('canvas');
     canvas.width = Math.round(viewport.width);
     canvas.height = Math.round(viewport.height);
     await page.render({ canvas, viewport }).promise;
-    return { kind: 'image', ...canvasToJpeg(canvas), source: 'scanned PDF' };
+    return { kind: 'image', ...photoFrom(canvas), source: 'scanned PDF' };
   } finally {
     void task.destroy();
   }
@@ -175,7 +185,7 @@ async function readPdf(file: File): Promise<ImportResult> {
 export async function importFile(file: File, want: TableWant = 'timetable'): Promise<ImportResult> {
   const e = ext(file.name);
   try {
-    if (file.type.startsWith('image/')) return { kind: 'image', ...(await shrinkImage(file)), source: 'photo' };
+    if (file.type.startsWith('image/')) return { kind: 'image', ...(await openImage(file)), source: 'photo' };
     if (e === 'csv' || e === 'tsv' || e === 'txt' || file.type === 'text/csv') {
       const rows = parseDelimited(await file.text());
       return rows.length > 1 ? { kind: 'table', rows, source: 'CSV' } : { kind: 'error', error: 'no-table' };

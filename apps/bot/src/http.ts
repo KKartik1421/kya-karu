@@ -4,6 +4,7 @@
  */
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
+import { appRoute } from './api';
 import type { Bunty } from './bot';
 import type { FakeSent } from './telegram';
 
@@ -52,19 +53,9 @@ export function startHttp(bunty: Bunty, opts: { port: number; host: string; secr
       if (!opts.secret || !same(given, opts.secret)) return send(401, { error: 'secret' });
       if (req.method !== 'POST') return send(405, { error: 'method' });
       const b = await body(req);
+      const r = await appRoute(bunty, url.pathname, b);
+      if (r) return send(r[0], r[1]);
       switch (url.pathname) {
-        case '/link':
-          return send(200, bunty.link());
-        case '/sync': {
-          const r = bunty.sync(b.token, b.feed, b.prefs);
-          return r ? send(200, r) : send(404, { error: 'unknown' });
-        }
-        case '/ack':
-          return send(bunty.ack(b.token, b.ids) ? 200 : 404, {});
-        case '/unlink':
-          return send(bunty.unlink(b.token) ? 200 : 404, {});
-        case '/test':
-          return send((await bunty.test(b.token, b.kind)) ? 200 : 409, {});
         // Test mode only: pretend to be Telegram.
         case '/dev/update':
           if (!opts.dev) return send(404, {});

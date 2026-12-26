@@ -4,8 +4,10 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { SHERU, isOpenable, visibleFeatures } from '@kyakaru/core';
 import { AccountRow } from '@/components/account-card';
+import { LockRow } from '@/components/app-lock';
 import { GuideAvatar } from '@/components/guide-avatar';
 import { InstallButton } from '@/components/pwa';
+import { DOWNLOAD } from '@/lib/edition';
 
 /**
  * The desktop side menu (ADR 0020: web-centric). Same four main items as the
@@ -90,7 +92,7 @@ export function SideNav() {
       </ul>
 
       <div className="mt-auto space-y-1 pb-2">
-        <AccountRow />
+        {DOWNLOAD ? <LockRow /> : <AccountRow />}
         <InstallButton variant="menu" />
       </div>
       <Link

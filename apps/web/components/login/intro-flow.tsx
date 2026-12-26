@@ -24,6 +24,7 @@ import {
   type IntroQuestion,
 } from '@kyakaru/core';
 import { useAccount } from '@/lib/account';
+import { DOWNLOAD } from '@/lib/edition';
 import { GUIDE_COLORS, GUIDE_MEDIA } from '@/lib/mascots';
 import { DEFAULT_BUNTY, updateData, useAppData, useHydrated, type AppData } from '@/lib/store';
 
@@ -173,7 +174,9 @@ export function IntroFlow() {
                 ) : null,
               )}
             </div>
-            <p className="mt-5 text-[11px] text-mute">{en ? 'All optional. Saved to your account on this device.' : 'Sab optional hai. Tere account mein, isi device pe save hota hai.'}</p>
+            <p className="mt-5 text-[11px] text-mute">{en
+                ? `All optional. ${DOWNLOAD ? 'Saved only on this laptop.' : 'Saved to your account on this device.'}`
+                : `Sab optional hai. ${DOWNLOAD ? 'Sirf isi laptop pe' : 'Tere account mein, isi device pe'} save hota hai.`}</p>
             <div className="mt-5 flex items-center gap-2">
               {at > 0 && (
                 <button type="button" onClick={() => go(at - 1)} aria-label="Back" className="grid size-12 shrink-0 place-items-center rounded-full bg-white text-lg font-black shadow transition-transform hover:-translate-x-0.5">

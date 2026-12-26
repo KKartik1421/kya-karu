@@ -6,7 +6,8 @@ import { useState } from 'react';
 import { SemesterJourney } from '@/components/semester-archive';
 import { idealFor } from '@/components/graph-bits';
 import { fmtDay } from '@/components/charts';
-import { Button, Field, PageHeader, Sheet, Toggle, inputClass, useConfirm } from '@/components/ui';
+import { Button, Field, PageHeader, Sheet, Toggle, inputClass } from '@/components/ui';
+import { askFirst } from '@/components/ask-first';
 import { allSemesters, localToday, type SemesterSummary } from '@/lib/model';
 import { newId, startNewSemester, updateData, useAppData, useHydrated, type PastSemester } from '@/lib/store';
 
@@ -157,9 +158,8 @@ function SemesterCard({ s, onOpen }: { s: SemesterSummary; onOpen: () => void })
 
 function NewSemesterSheet({ name, onClose }: { name: string; onClose: () => void }) {
   const [keep, setKeep] = useState(false);
-  const confirm = useConfirm();
-  const go = () => {
-    if (!confirm(`Move ${name} to your past semesters and start a fresh one?`)) return;
+  const go = async () => {
+    if (!(await askFirst(`Move ${name} to your past semesters and start a fresh one?`, 'Start fresh'))) return;
     startNewSemester(keep);
     onClose();
   };
@@ -194,7 +194,6 @@ function NewSemesterSheet({ name, onClose }: { name: string; onClose: () => void
 
 /** Add a past semester by hand (numbers from the college portal), or edit / delete one. */
 function PastSheet({ past, onClose }: { past?: PastSemester; onClose: () => void }) {
-  const confirm = useConfirm();
   const [name, setName] = useState(past?.name ?? '');
   const [start, setStart] = useState(past?.start ?? '');
   const [end, setEnd] = useState(past?.end ?? '');
@@ -228,8 +227,8 @@ function PastSheet({ past, onClose }: { past?: PastSemester; onClose: () => void
     }));
     onClose();
   };
-  const remove = () => {
-    if (!past || !confirm(`Delete ${past.name} and all its marks? This can’t be undone.`)) return;
+  const remove = async () => {
+    if (!past || !(await askFirst(`Delete ${past.name} and all its marks? This can’t be undone.`))) return;
     updateData((d) => ({ ...d, history: d.history.filter((p) => p.id !== past.id) }));
     onClose();
   };

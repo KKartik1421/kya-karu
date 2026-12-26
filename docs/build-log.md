@@ -4,6 +4,97 @@ A dated, newest-first journal of what was built, decided and learned. Short entr
 
 ---
 
+## 2026-12-27: Ready for GitHub
+
+- **Why:** the founder is putting the Windows version on GitHub and wants students to understand it.
+- **Built:** `Start KYA KARU.bat` with `scripts/start.mjs` ([ADR 0066](decisions/0066-windows-version-easy-start.md)); a new README with pictures, install steps, this version vs the website, the roadmap and privacy; pictures in `docs/images/`.
+- **Fixed:** Bunty's chat promised "20 AI chats left" in the Windows version, where AI needs the student's own key. Bunty's timetable card now says photos are read on the device.
+- **Checked:** a fresh copy in a folder with spaces installed, built and started by itself in about two minutes; all 21 app and guide screens opened with no errors; no keys or personal details in any file.
+- **Not checked:** another laptop, and a laptop without Node.js.
+
+## 2026-12-26: Bunty's Telegram bot, ready for Cloudflare's free plan
+
+- **Why:** the founder wants students with the download to use the bot, for free.
+- **Decided:** [ADR 0065](decisions/0065-telegram-bot-on-cloudflare.md).
+- **Built:** the Cloudflare version around the same bot, one setup command (`online`), connections without a shared secret, and Telegram back in the download version as soon as the bot has an address.
+- **Checked:** in Cloudflare's own software on the laptop: connect, a typed message, sync through the download version, the clock, strangers refused. In a normal Chrome: the Telegram card, page and homepage section.
+- **Learned:** after restarting a server, the app's built-in preview pane can keep showing saved offline pages because its background worker loses the network. Normal Chrome updates correctly.
+- **Online the same evening:** the founder ran the command; the bot answers at `kyakaru-bunty.kyakaru-app.workers.dev`. Checked against it from the download version: connect, sync, disconnect, strangers refused; Telegram reports no errors. A new address needs a minute or two before its certificate works.
+- **Confirmed by the founder:** connected real Telegram from the download version, got Bunty's message, marked a class, and the mark reached the app.
+- **Not checked:** a scheduled reminder arriving at its set time from Cloudflare, and many students at once.
+- **Tests:** core 329, web 202, bot 11. Nothing is committed.
+
+## 2026-12-26: The download version: app lock and reminders inside the app
+
+- **Why:** KYA KARU will be a GitHub download until 4 or 5 guides are built. The founder asked for an app lock, reminders in the app only, and no change to the original app.
+- **Decided:** [ADR 0064](decisions/0064-download-version-app-lock.md).
+- **Built:** one switch (`apps/web/download.env`), `pnpm download`, the lock on Sheru's curtain, a lock card on Me and a lock row in the side menu, Bunty's morning plan and ticket reminders as pop-ups that stay. Email login, Telegram and the extension are left out of that version, on the website pages too.
+- **Checked in the browser** (own address, port 3002, storage cleared afterwards): first opening, weak PIN refused, rescue code, lock now, wrong PINs and the 30-second wait, rescue then new PIN, 15 idle minutes, back to the same screen, no lock, removing the lock, the morning reminder with the clock set to a Monday 8 AM.
+- **Not checked:** another laptop, the password choice in the browser (tests cover it), the evening reminder pop-up.
+- **Tests:** core 329, web 201, bot 7. Both versions build. Nothing is committed.
+
+## 2026-12-26: Photos read free on the phone, and the health check's recommendations
+
+- **Why:** the founder said "do your recommended changes", asked for a ready-trained photo reader, and asked to remove their AI key.
+- **Decided:** [ADR 0063](decisions/0063-photos-read-on-the-phone.md), with the results on the founder's four real photos.
+- **Built:** the on-device photo reader for timetables, date sheets and college calendars; date sheets with several papers a day; a step-by-step guide for a student's own key; Bunty's own "Are you sure?" box in place of ten plain browser ones; swipe rows on the phone homepage (19,522 → 14,298 px).
+- **Language rule:** screen text is in English or follows the student's Bunty language; one screen doesn't mix them. Fixed on the account card, Subjects, the extension card, the exam timeline, home and the offline page.
+- **Bug found by testing:** an unreadable time crashed the "Check it" screen, for photos read by AI too.
+- **Prepared, waiting for the founder's accounts:** [launch-setup.md](launch-setup.md) and `apps/bot/Dockerfile` (never built: no Docker here). Cloud sync is not written yet.
+- **Learned:** the 3 MB language file reads as well as the 11 MB one.
+- **Checked in the browser** (sample data in separate storage, cleared afterwards): a real timetable photo online and again with the server off (22 classes, about 3 seconds), a real date sheet (15 papers), a too-blurry photo and the key guide, the confirm box, the homepage on phone and desktop, and the welcome, share and offline screens.
+- **Not checked:** a real phone (speed and memory), a real college calendar photo, a real AI key.
+- **Tests:** core 329, web 193, bot 7. Nothing is committed.
+
+## 2026-12-26: Phase 1 health check: bugs, security, smoothness
+
+- **Why:** the founder asked for a full check before calling Phase 1 complete.
+- **Decided:** [ADR 0062](decisions/0062-health-check-limits-headers-backup.md).
+- **Security:** server-side limit on our AI key and on Telegram links, security headers, broken requests get a clean error, damaged data files are kept.
+- **Bugs fixed:** Today crashed when a mark was removed; archiving a semester lost swaps, teacher leaves and extra classes; editing the timetable mid-semester rewrote past attendance; a finished subject stayed finished next semester; typed Telegram messages landed on the day the app was opened; chat and Leave analysis disagreed about a trip; hand-corrected classes were overwritten; Undo threw away later work; PDF timetables with days across the top went to the AI (now read on the phone, free).
+- **Design:** on phones, the day's classes come right after the numbers; the "?" in KYA KARU? is no longer cut off; the Subjects title no longer touches "+ Add"; "Back then" stays on one line; the chat screen has a main landmark.
+- **New:** Backup card on the Me page.
+- **Speed:** Hindi fonts (~240 KB) load only where Hindi shows; website animations out of view pause (about 87 → 18 running); the grain is cheaper, and still on touch screens. Whole-homepage scroll on the founder's laptop: 7 ms a frame, worst 21 ms, none over 50 ms.
+- **Checked in the browser** (sample semester, separate storage, cleared afterwards): 20 screens at phone size and five at desktop size, marking and un-marking, chat and Undo, trip and Leave analysis, timetable edit, archive, CSV and PDF import, calendar file, backup round trip. No console errors.
+- **Not checked:** the setup overview, welcome questions, share and offline screens; a real low-end phone, real login emails, real Telegram, the extension inside Chrome, a live site.
+- **Tests:** core 329, web 180, bot 7. Nothing is committed.
+
+## 2026-12-23: Attendance given for any reason, chill mode, and a comeback plan
+
+- **Why:** the founder asked for two things: days when the HOD gives attendance (seminar, workshop, cultural program, anything), and Bunty being useful to a student who doesn't attend, then starts a month late.
+- **Decided:** [ADR 0061](decisions/0061-attendance-given-chill-late-start.md).
+- **Built:** a 🎓 Attendance given tab in Holidays & exams and a button on Today (replaces the one-day "Workshop / duty"); chill mode on Today and in Bunty's settings; the comeback plan card on Today, with "Kuch gaya tha?" per subject; Bunty's phrases for all of it plus "aaj ka routine kya hai" and "DBMS ki class kab hai".
+- **Telegram, extension, homepage:** Telegram gets `/routine` and stays silent in chill mode; both send one calm line on a day with attendance given; the homepage has a new comeback card (13 cards), two comparison rows, and Bunty's page tells the two new stories.
+- **Bugs fixed along the way:** classes already inside the portal numbers were nagged as "not marked"; the extension's popup failed whenever a reminder was coming up.
+- **Checked in the browser** (sample data in separate storage, cleared afterwards): 123 unmarked classes → chill → start → "max 58%" (176 of 299 classes, right); adding 5 attended moves it to 60%; 7 days of cultural program → 14 classes, only today's 3 marked now; delete puts them back; the chat phrases.
+- **Not checked:** real Telegram messages and the extension inside Chrome (their code is tested, with a fake Telegram).
+- **Tests:** core 329, web 171, bot 7. Nothing is committed.
+
+## 2026-12-22: Login emails can't be abused by faking an address
+
+- **Why:** in the pre-launch review, 40 of 40 login emails went out by faking the visitor's address, enough to use up Brevo's daily 300 and block real logins.
+- **Decided:** [ADR 0060](decisions/0060-login-email-abuse-limits.md).
+- **Built:** `lib/auth/limits.ts` (trusted address, limits per visitor / email / day, shared counts through Upstash when set), `lib/auth/human.ts` and `components/login/human-check.tsx` (Cloudflare Turnstile, on when both keys are set), clearer waits on the form ("12 minute") and messages for the daily cap and the human check. Code tries use the same shared counts.
+- **Bug fixed along the way:** the 30 s gap applied to the whole address, so two students on one hostel Wi-Fi blocked each other. It is per email now.
+- **Checked (emails faked):** 200 tries with faked addresses → 40 emails, then blocked; 20 hostel-mates at the same moment → all 20 get codes; 620 tries in all → stops at 250 for the day; with the human check on, 20 posts with no pass → 0 emails. In the browser with Cloudflare's public test keys: code, "Thoda ruk", resend and verify all work.
+- **Not checked:** a real Upstash database, real Turnstile keys, or a live Vercel site.
+- **Tests:** core 284, web 158, bot 6. Nothing is committed.
+
+## 2026-12-22: One broken Telegram link no longer stops everyone's reminders
+
+- **Why:** the pre-launch review found that a date or time zone that doesn't exist ("2026-99-99", "Foo/Bar") passed the bot's checks, then crashed its reminder round, so every student after that one got nothing, every half minute.
+- **Built:** in `apps/bot/src/bot.ts`, dates must be real days and time zones must be ones the computer knows (otherwise India's is used). Each student's reminders run on their own, so an error skips only that student; it is logged once, without their token. Expired connection codes are now cleared once per round, even when nobody is connected.
+- **Checked:** the script that broke it before (bad time zone, bad date, bad end date) now leaves the other student's messages intact. Run in memory, not on the real bot.
+- **Tests:** two new ones, including broken data already saved in the bot's file. Core 284, web 150, bot 6. Nothing is committed.
+
+## 2026-12-22: Switching accounts asks for the password and the code
+
+- **Why:** the pre-launch review found that Me → "Is device pe aur accounts" opened another account in one tap, with no password or code, so a roommate on a shared laptop could open someone else's plan. That broke [ADR 0055](decisions/0055-email-code-and-password.md) (two checks for every login).
+- **Built:** tapping an account now opens the login page with its email filled in, and the usual password + email code follow. The current account stays logged in until both pass; "Rehne de, … mein hi reh" goes back to Me. The email is handed over in memory only (`askSwitch` in `lib/account.ts`), never in the URL. No new decision: this makes the app do what ADR 0055 says.
+- **Checked in the browser** (two sample accounts in empty storage, login emails faked, cleared afterwards): wrong password and wrong code both leave the current account open; the right ones open the other plan; cancel keeps the current account; no console errors.
+- **Tests:** two new ones, including a guard that fails if anything but the login page calls `signIn`. Core 284, web 150, bot 4. Nothing is committed.
+- **Still open from the review:** AI off on the live site (`PHOTO_READERS=none`, no AI keys there), plans kept only on one device, and the extension popup breaking when a reminder is coming up.
+
 ## 2026-12-21: Cleaner squad button, Ask Sheru card fix, Back that steps up, a Home button
 
 - **Why:** founder review of the squad dock and the app: the stacked faces looked messy; the "Confused? Ask Sheru" card's text spilled out; Back rewound every page visited; no direct way back to the homepage.

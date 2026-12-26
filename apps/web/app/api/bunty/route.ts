@@ -8,9 +8,11 @@
  *      at most CHAT_DAILY_LIMIT messages a day per device (default 20; counted on the
  *      device until sign-in exists). Set CHAT_READERS=none to stop paying for chat.
  *   2. The student's own AI key, with no daily limit (or first, if they chose that).
+ * The server also limits its own key per visitor and per day (ADR 0062), since the device's count can be faked.
  * Nothing is stored here; the message and any key are used for this one request.
  */
 import { SYSTEM, userPrompt } from '@/lib/chat-ai/prompt';
+import { allowOurAi, clientIp } from '@/lib/auth/limits';
 import { ask } from '@/lib/chat-ai/ai';
 import type { ChatError, ChatReader, ChatRequest } from '@/lib/chat-ai/schema';
 import { MODEL_PATTERN, providerById, type ProviderId } from '@/lib/photo/providers';
@@ -83,7 +85,7 @@ function validRequest(b: Partial<ChatRequest>): b is ChatRequest {
 export async function POST(req: Request) {
   let body: Partial<ChatRequest>;
   try {
-    body = await req.json();
+    body = (await req.json()) ?? {};
   } catch {
     return fail('bad-request', 400);
   }
@@ -99,7 +101,12 @@ export async function POST(req: Request) {
 
   let studentFailure: ReaderFailure | null = null;
   let lastFailure: ReaderFailure = 'failed';
+  let ourTurn: boolean | undefined;
   for (const a of attempts) {
+    if (a.reader !== 'own' && !(ourTurn ??= await allowOurAi(clientIp(req.headers)))) {
+      lastFailure = 'limit';
+      continue;
+    }
     for (const model of a.models) {
       try {
         const user = userPrompt(body.message, body.lang, body.facts, body.history, a.reader === 'own');

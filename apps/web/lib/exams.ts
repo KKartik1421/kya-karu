@@ -222,6 +222,8 @@ export function papersFromText(text: string, year: number): ExamPaper[] {
 
 /** Papers from a table (Excel, CSV, Word, PDF): each row with a date is a paper. */
 export function papersFromRows(rows: readonly (readonly string[])[], year: number): ExamPaper[] {
+  const grid = papersFromGrid(rows, year);
+  if (grid.length) return grid;
   return sortPapers(
     rows.flatMap((row) => {
       const cells = row.map((c) => c.trim()).filter(Boolean);
@@ -238,6 +240,25 @@ export function papersFromRows(rows: readonly (readonly string[])[], year: numbe
       return [{ date, subject: subject || subjectFrom(dateCell.replace(findDate(dateCell, year)!.match, '')) || 'Paper', ...(time ? { time: time.trim() } : {}) }];
     }),
   );
+}
+
+/** A date sheet with times across the top: every filled box is a paper, several a day. */
+function papersFromGrid(rows: readonly (readonly string[])[], year: number): ExamPaper[] {
+  const out: ExamPaper[] = [];
+  let times: readonly string[] = [];
+  for (const row of rows) {
+    const clocks = row.filter((c) => /\d\s*(am|pm|noon)|\d[:.]\d\d\s*[-–—]/i.test(c) && c.length < 32 && !findDate(c, year)).length;
+    if (clocks >= 2) times = row;
+    const at = row.findIndex((c) => findDate(c, year));
+    if (at < 0 || times.length !== row.length) continue;
+    const date = findDate(row[at]!, year)!.date;
+    row.forEach((cell, c) => {
+      const subject = subjectFrom(cell.trim());
+      // The same paper twice is a box read twice, not two exams.
+      if (c !== at && /[A-Za-z]{3}/.test(subject) && !out.some((p) => p.subject === subject)) out.push({ date, subject, ...(times[c]?.trim() ? { time: times[c]!.trim() } : {}) });
+    });
+  }
+  return sortPapers(out);
 }
 
 function sortPapers(papers: ExamPaper[]): ExamPaper[] {

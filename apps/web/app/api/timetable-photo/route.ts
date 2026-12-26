@@ -7,10 +7,12 @@
  *      claude = the server's Anthropic credentials, gemini = GEMINI_API_KEY (Google's free tier).
  *      Set PHOTO_READERS=none to stop paying for photos; PHOTO_FREE_LIMIT=2 gives each
  *      device two photos on KYA KARU's readers (counted on the device until sign-in exists).
+ *      The server also limits its own readers per visitor and per day (ADR 0062).
  *   2. The student's own API key, if they added one (or first, if they chose that).
  * The image and any key are used for this one request and never stored or logged.
  * Nothing is saved here: the student reviews and confirms everything in the app.
  */
+import { allowOurAi, clientIp } from '@/lib/auth/limits';
 import { MODEL_PATTERN, providerById, type ProviderId } from '@/lib/photo/providers';
 import { ReaderError, readWith, type MediaType, type ReaderFailure } from '@/lib/photo/readers';
 import type { DocKind, OwnKey, PhotoError, PhotoReader } from '@/lib/photo/schema';
@@ -66,7 +68,7 @@ function studentReader(own: unknown): Attempt | null | 'bad' {
 export async function POST(req: Request) {
   let body: { image?: unknown; mediaType?: unknown; own?: unknown; freeUsed?: unknown; doc?: unknown };
   try {
-    body = await req.json();
+    body = (await req.json()) ?? {};
   } catch {
     return fail('bad-image', 400);
   }
@@ -90,7 +92,12 @@ export async function POST(req: Request) {
   const doc: DocKind = body.doc === 'exams' || body.doc === 'calendar' ? body.doc : 'timetable';
   let studentFailure: ReaderFailure | null = null;
   let lastFailure: ReaderFailure = 'failed';
+  let ourTurn: boolean | undefined;
   for (const a of attempts) {
+    if (a.reader !== 'own' && !(ourTurn ??= await allowOurAi(clientIp(req.headers)))) {
+      lastFailure = 'limit';
+      continue;
+    }
     for (const model of a.models) {
       try {
         const result = await readWith(a.provider, img, model, a.key, doc);

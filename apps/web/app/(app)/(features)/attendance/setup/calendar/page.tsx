@@ -33,6 +33,7 @@ import { HolidayHub } from '@/components/holiday-hub';
 import { buntySay } from '@/lib/bunty-bus';
 import { impactOf } from '@/lib/trip-impact';
 import { Button, Field, PageHeader, Segmented, Sheet, Toggle, inputClass } from '@/components/ui';
+import { askFirst } from '@/components/ask-first';
 import { allEntries, buildModel, calendarRules, localToday } from '@/lib/model';
 import { buntyPrefs } from '@/lib/bunty';
 import { newId, readData, updateData, useAppData, useHydrated, type AppData, type PlannedLeave, type StoredEntry } from '@/lib/store';
@@ -183,7 +184,7 @@ function CalendarEditor({ data }: { data: AppData }) {
         <PageHeader back="/attendance" eyebrow={data.slots.length ? 'Holidays, home trips, days off' : 'Step 4 of 4'} title={<>Holidays &amp;<br />exams</>} />
       </div>
       <p style={{ '--i': 1 } as React.CSSProperties} className="-mt-2 text-sm text-mute">
-        Government and college holidays, local holidays, semester breaks, and the days you&apos;re away (trips, going home, days off). Exam dates are set in{' '}
+        Government and college holidays, local holidays, semester breaks, the days you&apos;re away (trips, going home, days off), and days the college gives attendance for (seminar, fest, sports, anything). Exam dates are set in{' '}
         <Link href="/attendance/setup/semester#exams" className="font-bold text-indigo underline-offset-2 hover:underline">
           Dates &amp; target
         </Link>
@@ -781,8 +782,8 @@ function EntryForm({ initial, onClose }: { initial: Draft; onClose: () => void }
     onClose();
     if (leaveId) checkTrip(leaveId, label, from, to);
   };
-  const remove = () => {
-    if (!editing || !window.confirm(`Delete “${initial.name}”?`)) return;
+  const remove = async () => {
+    if (!editing || !(await askFirst(`Delete “${initial.name}”?`))) return;
     updateData((d) => ({ ...d, entries: d.entries.filter((e) => e.id !== initial.entryId), leaves: (d.leaves ?? []).filter((l) => l.id !== initial.leaveId) }));
     onClose();
   };

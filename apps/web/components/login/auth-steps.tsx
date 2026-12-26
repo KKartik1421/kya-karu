@@ -15,6 +15,7 @@
  * stage, which runs the paw bar and the curtain lift.
  */
 import { useEffect, useRef, useState } from 'react';
+import { useHumanCheck } from './human-check';
 import { accountFor, deviceAccounts, isValidEmail, normaliseEmail } from '@/lib/account';
 import { suggestEmail } from '@/lib/auth/email-typo';
 import { checkPassword, hashPassword, MIN_PASSWORD, passwordStrength, type PasswordHash } from '@/lib/password';
@@ -31,13 +32,19 @@ export interface Verified {
 
 const RESEND_S = 30;
 
+/** "20 second", "12 minute", "5 ghante". */
+const waitText = (s: number) => (s < 90 ? `${s} second` : s < 5400 ? `${Math.ceil(s / 60)} minute` : `${Math.ceil(s / 3600)} ghante`);
+
 export function AuthSteps({
+  startEmail = '',
   compact,
   locked,
   onError,
   onVerified,
   submitButton,
 }: {
+  /** Switching to an account on this device: its email, already filled in. */
+  startEmail?: string;
   compact: boolean;
   /** The stage is busy (paw bar, curtain): no input. */
   locked: boolean;
@@ -49,7 +56,7 @@ export function AuthSteps({
   const [mode, setMode] = useState<Mode>(() => (typeof window !== 'undefined' && deviceAccounts().length ? 'login' : 'signup'));
   const [step, setStep] = useState<Step>('start');
   const [purpose, setPurpose] = useState<Purpose>('new');
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(startEmail);
   const [password, setPassword] = useState('');
   const [password2, setPassword2] = useState('');
   const [show, setShow] = useState(false);
@@ -79,6 +86,7 @@ export function AuthSteps({
     return true;
   };
   const codeRef = useRef<HTMLInputElement>(null);
+  const human = useHumanCheck();
 
   useEffect(() => {
     if (step !== 'code') return;
@@ -107,7 +115,14 @@ export function AuthSteps({
     onError(null);
     setSuggest(null);
     try {
-      const res = await fetch('/api/auth/otp', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'send', email: normaliseEmail(email) }) });
+      let pass: string | undefined;
+      try {
+        pass = await human.token();
+      } catch {
+        fail(navigator.onLine ? 'Robot check pura nahi hua 🤖 Ek baar aur try kar.' : 'Net nahi hai 📵 Login ke liye internet chahiye.');
+        return false;
+      }
+      const res = await fetch('/api/auth/otp', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'send', email: normaliseEmail(email), human: pass }) });
       const json = (await res.json().catch(() => ({}))) as { token?: string; to?: string; devCode?: string; error?: string; waitS?: number; suggestion?: string };
       if (!res.ok || !json.token) {
         if (json.error === 'no-mail') {
@@ -115,7 +130,9 @@ export function AuthSteps({
           fail(json.suggestion ? `Ye email mail receive nahi karta 📭 Kya ye tha: ${json.suggestion}?` : 'Ye email mail receive nahi karta 📭 Spelling check kar.');
         } else if (json.error === 'disposable') fail('Temporary email nahi chalega 🙅 Apna asli email daal.');
         else if (json.error === 'bad-email') fail('Ye email toh nahi lagta 🤦');
-        else if (json.error === 'wait') fail(`Thoda ruk: ${json.waitS ?? 30} second mein naya code maang 🙏`);
+        else if (json.error === 'wait') fail(`Thoda ruk: ${waitText(json.waitS ?? 30)} mein naya code maang 🙏`);
+        else if (json.error === 'daily') fail(`Aaj bahut log aa gaye, login code khatam 😅 ${waitText(json.waitS ?? 3600)} baad try kar.`);
+        else if (json.error === 'human') fail('Robot check pass nahi hua 🤖 Ek baar aur try kar.');
         else if (json.error === 'email-failed') fail('Email nahi gaya. Ek minute baad try kar.');
         else if (json.error === 'not-set-up') fail('Login abhi band hai (email set nahi hua). Thodi der mein aa.');
         else fail('Code nahi bhej paaya. Ek baar aur try kar.');
@@ -305,7 +322,7 @@ export function AuthSteps({
               </button>
             )}
             {mode === 'login' && (
-              <PasswordField value={password} onChange={(v) => { setPassword(v); onError(null); }} show={show} onShow={setShow} autoComplete="current-password" placeholder="Password" disabled={locked} />
+              <PasswordField value={password} onChange={(v) => { setPassword(v); onError(null); }} show={show} onShow={setShow} autoComplete="current-password" placeholder="Password" autoFocus={!!startEmail} disabled={locked} />
             )}
           </>
         )}
@@ -349,6 +366,8 @@ export function AuthSteps({
           </>
         )}
       </div>
+
+      {human.slot}
 
       {finalHere ? (
         submitButton(label, busy)
@@ -403,10 +422,10 @@ function ModeSwitch({ mode, onChange, disabled }: { mode: Mode; onChange: (m: Mo
   );
 }
 
-const field =
+export const field =
   'h-12 w-full rounded-2xl border border-white bg-white/80 px-4 text-[15px] font-semibold outline-none transition placeholder:font-normal placeholder:text-ink/35 focus:border-indigo focus:bg-white focus:shadow-[0_0_0_4px_rgb(91_61_245/0.18)]';
 
-function PasswordField({ value, onChange, show, onShow, ...rest }: { value: string; onChange: (v: string) => void; show: boolean; onShow: (v: boolean) => void; autoComplete: string; placeholder: string; autoFocus?: boolean; disabled?: boolean }) {
+export function PasswordField({ value, onChange, show, onShow, ...rest }: { value: string; onChange: (v: string) => void; show: boolean; onShow: (v: boolean) => void; autoComplete: string; placeholder: string; autoFocus?: boolean; disabled?: boolean }) {
   return (
     <div className="relative mt-3">
       <input type={show ? 'text' : 'password'} value={value} onChange={(e) => onChange(e.target.value)} className={`${field} pr-14`} {...rest} />
@@ -421,7 +440,7 @@ function PasswordField({ value, onChange, show, onShow, ...rest }: { value: stri
  * Six boxes, one real input on top (so paste, phone autofill and the keyboard's code suggestion all
  * work). Each digit pops in as it's typed.
  */
-function CodeBoxes({ value, onChange, disabled, inputRef }: { value: string; onChange: (v: string) => void; disabled: boolean; inputRef: React.RefObject<HTMLInputElement | null> }) {
+export function CodeBoxes({ value, onChange, disabled, inputRef, secret, label = '6-digit code', autoFocus }: { value: string; onChange: (v: string) => void; disabled: boolean; inputRef?: React.RefObject<HTMLInputElement | null>; /** A PIN: dots, no autofill. */ secret?: boolean; label?: string; autoFocus?: boolean }) {
   const [focused, setFocused] = useState(false);
   return (
     <div className="relative mt-3">
@@ -435,7 +454,7 @@ function CodeBoxes({ value, onChange, disabled, inputRef }: { value: string; onC
               className={`grid h-12 place-items-center rounded-xl border bg-white/80 text-xl font-black tabular-nums transition-all duration-200 ${active ? 'border-indigo shadow-[0_0_0_3px_rgb(91_61_245/0.2)]' : d ? 'border-white' : 'border-white/70'}`}
             >
               {d ? (
-                <span key={d + i} style={{ animation: 'pop .3s var(--ease-out-expo) both' }}>{d}</span>
+                <span key={d + i} style={{ animation: 'pop .3s var(--ease-out-expo) both' }}>{secret ? '•' : d}</span>
               ) : active ? (
                 <span className="h-5 w-0.5 bg-indigo" style={{ animation: 'caret 1s steps(1) infinite' }} />
               ) : null}
@@ -445,10 +464,11 @@ function CodeBoxes({ value, onChange, disabled, inputRef }: { value: string; onC
       </div>
       <input
         ref={inputRef}
-        type="text"
+        type={secret ? 'password' : 'text'}
         inputMode="numeric"
-        autoComplete="one-time-code"
-        aria-label="6-digit code"
+        autoComplete={secret ? 'off' : 'one-time-code'}
+        autoFocus={autoFocus}
+        aria-label={label}
         maxLength={6}
         disabled={disabled}
         value={value}
@@ -461,7 +481,7 @@ function CodeBoxes({ value, onChange, disabled, inputRef }: { value: string; onC
   );
 }
 
-function Dots() {
+export function Dots() {
   return (
     <span className="flex gap-1" aria-label="Wait">
       {[0, 1, 2].map((i) => (

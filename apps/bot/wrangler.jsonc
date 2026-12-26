@@ -1,0 +1,11 @@
+// Bunty's Telegram bot on Cloudflare's free plan (ADR 0065). No secrets here: the bot token is set by `online`.
+{
+  "name": "kyakaru-bunty",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "vars": { "BOT_USERNAME": "KyaKaruBuntyBot" },
+  "durable_objects": { "bindings": [{ "name": "BUNTY", "class_name": "BuntyObject" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["BuntyObject"] }],
+  "triggers": { "crons": ["* * * * *"] }
+}

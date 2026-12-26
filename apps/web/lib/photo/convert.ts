@@ -67,7 +67,9 @@ export function toDraft(x: ExtractedTimetable, existing: readonly Subject[]): Dr
     }
     classes.push({ key: `dc${i}`, weekday: DAY_NUM[c.day], start: cleanTime(c.start), end: cleanTime(c.end), subject, room: c.room.trim() });
   });
-  classes.sort((a, b) => a.weekday - b.weekday || toMinutes(a.start) - toMinutes(b.start));
+  // With an unreadable time in there, keep the order they were read in: left to right.
+  const timed = classes.every((c) => isValidTime(c.start));
+  classes.sort((a, b) => a.weekday - b.weekday || (timed ? toMinutes(a.start) - toMinutes(b.start) : 0));
   return { subjects, classes, note: x.note.trim() };
 }
 

@@ -7,8 +7,10 @@
  */
 import { useRouter } from 'next/navigation';
 import { useRef } from 'react';
+import { askSwitch } from '@/lib/account';
 
-export function LoginLink({ className, style, children, label = 'Login' }: { className?: string; style?: React.CSSProperties; children: React.ReactNode; label?: string }) {
+/** `switchTo`: another account on this device; the login page opens with its email filled in. */
+export function LoginLink({ className, style, children, label = 'Login', switchTo }: { className?: string; style?: React.CSSProperties; children: React.ReactNode; label?: string; switchTo?: string }) {
   const router = useRouter();
   const warmed = useRef(false);
 
@@ -28,6 +30,7 @@ export function LoginLink({ className, style, children, label = 'Login' }: { cla
   const go = (e: React.MouseEvent<HTMLAnchorElement>) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
     e.preventDefault();
+    if (switchTo) askSwitch(switchTo);
     warm();
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       router.push('/login');

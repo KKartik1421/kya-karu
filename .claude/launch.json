@@ -30,6 +30,21 @@
       "port": 3001
     },
     {
+      "name": "web-download",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "--env-file=apps/web/download.env",
+        "apps/web/node_modules/next/dist/bin/next",
+        "start",
+        "apps/web",
+        "--port",
+        "3002",
+        "--hostname",
+        "127.0.0.1"
+      ],
+      "port": 3002
+    },
+    {
       "name": "bot",
       "runtimeExecutable": "node",
       "runtimeArgs": [

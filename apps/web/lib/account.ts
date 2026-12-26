@@ -125,6 +125,25 @@ export interface SignInResult {
 }
 
 /**
+ * "Switch account" (Me): remembers which account was tapped while the login page opens, so its email
+ * is already filled in. It never opens the account: that takes the password and the code, like any
+ * login (ADR 0055). Kept in memory only, so the email never lands in a URL or in storage.
+ */
+let switchTo: string | null = null;
+export function askSwitch(email: string): void {
+  switchTo = normaliseEmail(email);
+}
+export function switchAsked(): string | null {
+  return switchTo;
+}
+export function clearSwitch(): void {
+  switchTo = null;
+}
+
+/**
+ * Checks nothing itself: only the login page may call this, after the password and the code passed
+ * (ADR 0055). To switch accounts from anywhere else, use `askSwitch` and open /login.
+ *
  * Signs in with an email: switches to its account, or makes one. A new account takes over the
  * guest's data (so nothing set up before login is lost); an existing account never does.
  */

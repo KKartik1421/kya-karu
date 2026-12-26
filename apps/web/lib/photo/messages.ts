@@ -3,7 +3,7 @@ import type { ImportError } from './files';
 import type { PhotoError } from './schema';
 
 export const READ_ERROR: Partial<Record<PhotoError | ImportError, string>> = {
-  'not-configured': 'KYA KARU’s photo reader is off right now. Add your own AI key, upload Excel/Word/PDF, or paste the text.',
+  'not-configured': 'The free reader couldn’t make that photo out. Try a straighter, brighter one, add your own AI key (Gemini’s is free), or paste the text.',
   'own-key-bad': 'Your AI key didn’t work. Check it, or try another way.',
   'own-key-credit': 'Your AI key is out of credit.',
   busy: 'The AI is busy right now. Try again in a minute.',
@@ -15,7 +15,7 @@ export const READ_ERROR: Partial<Record<PhotoError | ImportError, string>> = {
   unsupported: 'I can’t read that kind of file. Use a photo, PDF, Excel, Word or CSV.',
   'old-excel': 'That’s an old .xls file: save it as .xlsx or CSV first.',
   broken: 'I couldn’t open that file.',
-  offline: 'No internet right now 📴 Reading a photo needs the net. Excel, Word, PDF and typing work offline.',
+  offline: 'No internet right now 📴 The free reader couldn’t make that photo out, or isn’t saved on this phone yet. Excel, Word, PDF and typing work offline.',
 };
 
 /** Errors where the student's own AI key would help. */

@@ -16,17 +16,17 @@ import {
   attendanceTrend,
   leaveSessions,
   overallInput,
+  unmarkedPast,
   targetPercent,
   withPlannedLeave,
   type AttendanceInput,
   type TrendPoint,
 } from '@kyakaru/core/attendance';
 import { addDays } from '@kyakaru/core/calendar';
-import { EMPTY_DATA, type AppData, type PastSemester, type Subject, type TeacherLeave } from './store';
+import { EMPTY_DATA, type AppData, type DutyDays, type PastSemester, type Subject, type TeacherLeave } from './store';
 
 /** Today's date on this device, as YYYY-MM-DD (local time, not UTC). */
-export function localToday(): IsoDate {
-  const d = new Date();
+export function localToday(d = new Date()): IsoDate {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
@@ -162,9 +162,15 @@ export interface AttendanceModel {
   /** The numbers as they are today: use these for every %. */
   readonly inputs: Record<string, AttendanceInput>;
   readonly overall: AttendanceInput | null;
+  /** Coming classes on workshop / duty days (ADR 0061) and how the college will count them. */
+  readonly granted: readonly { readonly session: PlannedSession; readonly as: 'attended' | 'missed' | 'cancelled' }[];
+  /** `sessions` without those: the classes there's still something to decide about. */
+  readonly open: PlannedSession[];
+  /** `inputs` with the granted classes already counted; the base for all planning. */
+  readonly base: Record<string, AttendanceInput>;
   /** Classes inside the student's saved leaves, from today on, not marked yet. */
   readonly planned: PlannedSession[];
-  /** `inputs` with those classes counted as bunked: use these for safe bunks and suggestions. */
+  /** `base` with those classes counted as bunked: use these for safe bunks and suggestions. */
   readonly planInputs: Record<string, AttendanceInput>;
   readonly planOverall: AttendanceInput | null;
 }
@@ -173,7 +179,7 @@ export function buildModel(data: AppData, today: IsoDate): AttendanceModel {
   const rules = calendarRules(data);
   const entries = allEntries(data);
   if (!rules || data.subjects.length === 0 || data.slots.length === 0) {
-    return { ready: false, rules, entries, sessions: [], inputs: {}, overall: null, planned: [], planInputs: {}, planOverall: null };
+    return { ready: false, rules, entries, sessions: [], inputs: {}, overall: null, granted: [], open: [], base: {}, planned: [], planInputs: {}, planOverall: null };
   }
   const sessions = withClassChanges(withExtraClasses(generateSessions(rules, entries, data.slots), data), data);
   const inputs = attendanceInputs(
@@ -184,11 +190,26 @@ export function buildModel(data: AppData, today: IsoDate): AttendanceModel {
     today,
     data.semester?.excused ?? 'excluded',
   );
+  const policy = data.semester?.excused ?? 'excluded';
+  const granted = (data.duties?.length ? sessions : []).flatMap((session) => {
+    if (session.date < today || data.marks[sessionKey(session.date, session.slotId)]) return [];
+    const duty = dutyOn(data, session.date);
+    if (!duty) return [];
+    return [{ session, as: duty.credit === 'attended' ? ('attended' as const) : policy === 'excluded' ? ('cancelled' as const) : policy }];
+  });
+  const given = new Set(granted.map((g) => g.session));
+  const open = granted.length ? sessions.filter((s) => !given.has(s)) : sessions;
+  const base = { ...inputs };
+  for (const { session: s, as } of granted) {
+    const i = base[s.subjectId];
+    if (!i || i.remaining < s.weight) continue;
+    base[s.subjectId] = { ...i, attended: i.attended + (as === 'attended' ? s.weight : 0), held: i.held + (as === 'cancelled' ? 0 : s.weight), remaining: i.remaining - s.weight };
+  }
   const seen = new Set<string>();
   const planned = (data.leaves ?? [])
-    .flatMap((l) => leaveSessions(sessions, data.marks, l, today))
+    .flatMap((l) => leaveSessions(open, data.marks, l, today))
     .filter((s) => (seen.has(`${s.date}|${s.slotId}`) ? false : (seen.add(`${s.date}|${s.slotId}`), true)));
-  const planInputs = planned.length ? withPlannedLeave(inputs, planned) : inputs;
+  const planInputs = planned.length ? withPlannedLeave(base, planned) : base;
   return {
     ready: true,
     rules,
@@ -196,6 +217,9 @@ export function buildModel(data: AppData, today: IsoDate): AttendanceModel {
     sessions,
     inputs,
     overall: overallInput(overallSubjectInputs(data, inputs), overallTarget(data)),
+    granted,
+    open,
+    base,
     planned,
     planInputs,
     planOverall: overallInput(overallSubjectInputs(data, planInputs), overallTarget(data)),
@@ -207,8 +231,24 @@ export function buildModel(data: AppData, today: IsoDate): AttendanceModel {
  * day's own classes, which the day planner decides itself.
  */
 export function planningInputs(model: AttendanceModel, date: IsoDate): Record<string, AttendanceInput> {
-  if (!model.planned.some((s) => s.date !== date)) return model.inputs;
-  return withPlannedLeave(model.inputs, model.planned.filter((s) => s.date !== date));
+  if (!model.planned.some((s) => s.date !== date)) return model.base;
+  return withPlannedLeave(model.base, model.planned.filter((s) => s.date !== date));
+}
+
+/** The workshop / duty days a date falls in, if any (ADR 0061). */
+export function dutyOn(data: AppData, date: IsoDate): DutyDays | undefined {
+  return (data.duties ?? []).find((d) => d.from <= date && date <= d.to);
+}
+
+/** Chill mode (ADR 0061): no numbers, no nagging. */
+export function isChill(data: AppData, today: IsoDate): boolean {
+  return !!data.chill && !(data.chill.until && data.chill.until <= today);
+}
+
+/** Classes before `before` with no mark, leaving out those the student's portal numbers already cover. */
+export function pastUnmarked(model: AttendanceModel, data: AppData, before: IsoDate): PlannedSession[] {
+  const from = new Map(data.subjects.filter((s) => s.baseline).map((s) => [s.id, s.baseline!.asOf]));
+  return unmarkedPast(model.sessions, data.marks, before).filter((s) => s.date >= (from.get(s.subjectId) ?? s.date));
 }
 
 /** The saved leave a date falls in, if any. */

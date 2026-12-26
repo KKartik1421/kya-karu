@@ -82,11 +82,17 @@ body::after {
   inset: -50%;
   z-index: 60;
   pointer-events: none;
-  opacity: 0.06;
-  mix-blend-mode: multiply;
+  opacity: 0.06; /* black noise, so plain opacity looks the same as a multiply blend and costs far less */
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   animation: grain 1s steps(6) infinite;
 }
+
+/* On touch screens the moving grain can't be noticed but would redraw the whole screen all the time. */
+@media (hover: none) {
+  body::after { inset: 0; animation: none; }
+}
+/* Website sections out of view stop animating (components/site/site-motion.tsx). */
+[data-off] * { animation-play-state: paused !important; }
 
 @keyframes grain {
   0%, 100% { transform: translate(0, 0); }

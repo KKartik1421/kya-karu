@@ -4,6 +4,7 @@
  * forgotten. Feature home routes come from the registry (ADR 0011).
  */
 import { SHERU, isOpenable, visibleFeatures } from '@kyakaru/core';
+import { TELEGRAM } from './edition';
 
 const SHELL = ['/', '/home', '/ask', '/squad', '/me', '/offline', '/share', '/login', '/welcome'] as const;
 
@@ -33,7 +34,8 @@ export function offlinePages(): string[] {
     .flatMap((f) => [f.route, ...(FEATURE_SCREENS[f.route] ?? [])]);
   // The website's guide pages (ADR 0039), one per guide in the squad.
   const guides = [SHERU, ...visibleFeatures().map((f) => f.guide)].map((g) => `/guides/${g.id}`);
-  return [...SHELL, ...features, ...guides];
+  // Without a bot, the Telegram page leads elsewhere (next.config.ts), so there's nothing to save.
+  return [...SHELL, ...features, ...guides].filter((p) => TELEGRAM || p !== '/attendance/telegram');
 }
 
 /** Files that aren't pages but the app needs offline. */

@@ -6,16 +6,25 @@
  * showing exactly what the extension sends. On a browser where the extension is loaded it says so.
  */
 import { useBrowserBunty } from '@/components/browser-bunty';
+import { buntyPrefs } from '@/lib/bunty';
+import { useAppData } from '@/lib/store';
 
-const TOASTS = [
+const HINGLISH = [
   { at: '7:30 AM', icon: '⏰', title: 'Aaj ye classes zaroori', body: 'DBMS 9:00 AM · OS 10:50 AM · 2 skip kar sakta hai' },
   { at: '8:00 PM', icon: '📝', title: 'Aaj ki classes mark kar', body: 'KYA KARU pe 4 classes mark kar. 10 second.' },
   { at: '2 days before', icon: '🎫', title: 'Fri, 25 Dec ko trip: ticket abhi book kar', body: '🏠 Going home. Book nahi kiya? Aaj kar le.' },
+];
+const ENGLISH = [
+  { at: '7:30 AM', icon: '⏰', title: 'Don’t miss these today', body: 'DBMS 9:00 AM · OS 10:50 AM · you can skip 2' },
+  { at: '8:00 PM', icon: '📝', title: 'Mark today’s classes', body: '4 classes to mark on KYA KARU. 10 seconds.' },
+  { at: '2 days before', icon: '🎫', title: 'Trip on Fri, 25 Dec: book your ticket now', body: '🏠 Going home. Not booked yet? Do it today.' },
 ];
 
 export function BuntyExtensionCard({ variant = 'app' }: { variant?: 'site' | 'app' }) {
   const { connected } = useBrowserBunty();
   const site = variant === 'site';
+  const data = useAppData();
+  const toasts = !site && buntyPrefs(data).lang === 'english' ? ENGLISH : HINGLISH;
   return (
     <div
       id={site ? undefined : 'bunty-extension'}
@@ -55,8 +64,8 @@ export function BuntyExtensionCard({ variant = 'app' }: { variant?: 'site' | 'ap
         </div>
 
         {/* Three mock notifications, like the real ones */}
-        <div aria-label="What Bunty's reminders look like" className="relative space-y-2.5">
-          {TOASTS.map((t, i) => (
+        <div aria-label="What Bunty's reminders look like" className={`relative space-y-2.5 ${site ? 'max-md:hidden' : ''}`}>
+          {toasts.map((t, i) => (
             <div
               key={t.title}
               style={{ '--d': `${0.35 + i * 0.45}s` } as React.CSSProperties}

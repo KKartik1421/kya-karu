@@ -2,12 +2,13 @@
 
 /**
  * The account on Me (ADR 0053): log in (through Sheru's curtain), or see who's logged in, edit
- * the answers from the welcome questions, switch to another account on this device, log out.
+ * the answers from the welcome questions, switch to another account on this device (its password
+ * and email code are asked, like any login), log out.
  */
 import Link from 'next/link';
 import { useState } from 'react';
 import { LoginLink } from '@/components/login/login-link';
-import { deviceAccounts, signIn, signOut, useAccount } from '@/lib/account';
+import { deviceAccounts, signOut, useAccount } from '@/lib/account';
 import { guideSurface } from '@/lib/mascots';
 import { useAppData, useHydrated } from '@/lib/store';
 
@@ -23,8 +24,8 @@ export function AccountCard() {
     return (
       <div className="relative overflow-hidden rounded-[28px] p-5 text-white" style={guideSurface('sheru')}>
         <p className="text-[10px] font-bold tracking-[.3em] text-white/60 uppercase">🦁 Account</p>
-        <p className="mt-1.5 text-2xl leading-tight font-black uppercase [font-stretch:120%]">Login kar, plan tera</p>
-        <p className="mt-2 max-w-sm text-sm text-white/70">Har account ka apna plan. Laptop hostel-mate ke saath share hai? No tension, dono ka alag rahega.</p>
+        <p className="mt-1.5 text-2xl leading-tight font-black uppercase [font-stretch:120%]">Log in, keep your plan</p>
+        <p className="mt-2 max-w-sm text-sm text-white/70">Every account has its own plan. Sharing a laptop with a hostel-mate? No tension, yours stays separate.</p>
         <LoginLink className="login-glow mt-4 inline-flex items-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-black tracking-[.15em] text-ink uppercase transition-transform hover:-translate-y-0.5 [font-stretch:115%]">
           🔑 Login
         </LoginLink>
@@ -44,18 +45,18 @@ export function AccountCard() {
           <p className="truncate text-sm text-white/65">{account.email}</p>
         </div>
       </div>
-      <p className="mt-3 text-[11px] text-white/55">Account isi device pe hai. Google login aur cloud backup launch pe aayenge.</p>
+      <p className="mt-3 text-[11px] text-white/55">This account lives on this device. Cloud backup comes with the launch.</p>
       <div className="mt-4 flex flex-wrap gap-2">
         <Link href="/welcome?edit=1" className="rounded-full bg-white px-4 py-2.5 text-xs font-black tracking-[.12em] text-ink uppercase transition-transform hover:-translate-y-0.5">
-          ✏️ Mere answers
+          ✏️ My answers
         </Link>
         {sure ? (
           <>
             <button type="button" onClick={() => signOut()} className="rounded-full bg-must px-4 py-2.5 text-xs font-black tracking-[.12em] uppercase">
-              Haan, log out
+              Yes, log out
             </button>
             <button type="button" onClick={() => setSure(false)} className="rounded-full bg-white/15 px-4 py-2.5 text-xs font-bold tracking-[.12em] uppercase">
-              Rehne de
+              Not now
             </button>
           </>
         ) : (
@@ -64,19 +65,21 @@ export function AccountCard() {
           </button>
         )}
       </div>
-      {sure && <p className="mt-2 text-[11px] text-white/60">Tera plan isi device pe rahega; wapas login karte hi mil jaayega.</p>}
+      {sure && <p className="mt-2 text-[11px] text-white/60">Your plan stays on this device. Log in again to get it back.</p>}
       {others.length > 0 && (
         <div className="mt-4 border-t border-white/15 pt-3">
-          <p className="text-[10px] font-bold tracking-[.25em] text-white/50 uppercase">Is device pe aur accounts</p>
+          <p className="text-[10px] font-bold tracking-[.25em] text-white/50 uppercase">Other accounts on this device</p>
           <ul className="mt-2 space-y-1">
             {others.map((a) => (
               <li key={a.id}>
-                <button type="button" onClick={() => signIn(a.email)} className="w-full truncate rounded-xl px-3 py-2 text-left text-sm text-white/80 transition hover:bg-white/10">
-                  ↔ {a.email}
-                </button>
+                <LoginLink switchTo={a.email} label={`Log in as ${a.email}`} className="group flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-white/80 transition hover:bg-white/10">
+                  <span className="min-w-0 flex-1 truncate">↔ {a.email}</span>
+                  <span aria-hidden className="shrink-0 transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-12">🔒</span>
+                </LoginLink>
               </li>
             ))}
           </ul>
+          <p className="mt-1 px-3 text-[11px] text-white/50">Opening one needs its password and an email code.</p>
         </div>
       )}
     </div>
@@ -95,7 +98,7 @@ export function AccountRow() {
         <span className="login-glow grid size-9 place-items-center rounded-full bg-ink text-base transition-transform duration-300 group-hover:rotate-12">🔑</span>
         <span>
           <span className="block text-sm leading-tight font-bold">Login</span>
-          <span className="block text-[11px] text-mute">Apna plan, apne account mein</span>
+          <span className="block text-[11px] text-mute">Your plan, in your own account</span>
         </span>
       </LoginLink>
     );

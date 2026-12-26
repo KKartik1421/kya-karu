@@ -5,7 +5,9 @@ import { useState } from 'react';
 import { Sheet, Toggle } from '@/components/ui';
 import { useBrowserBunty } from '@/components/browser-bunty';
 import { buntyPrefs } from '@/lib/bunty';
+import { DOWNLOAD, TELEGRAM } from '@/lib/edition';
 import { reminderPrefs } from '@/lib/reminders';
+import { ChillRow } from '@/components/late-start';
 import { updateData, useAppData, type BuntyLang, type BuntyMode, type ReminderPrefs } from '@/lib/store';
 
 const TIMES = ['19:00', '20:00', '21:00', '22:00'] as const;
@@ -72,9 +74,10 @@ export function BuntySettingsSheet({ onClose }: { onClose: () => void }) {
           );
         })}
       </div>
+      <ChillRow />
       <Reminders />
-      <TelegramRow />
-      <BrowserRow />
+      {TELEGRAM && <TelegramRow />}
+      {!DOWNLOAD && <BrowserRow />}
       <p className="text-xs text-mute">Bunty uses the same numbers you see on screen. He never guesses them.</p>
     </Sheet>
   );
@@ -177,7 +180,7 @@ function Reminders() {
           </span>
           <Toggle checked={r.booking} onChange={(v) => set({ booking: v })} label="Booking reminders" />
         </div>
-        {(r.evening || r.booking) && (
+        {!DOWNLOAD && (r.evening || r.booking) && (
           <div className="flex items-start gap-3 border-t border-line pt-3">
             <span className="text-2xl">📲</span>
             <span className="min-w-0 flex-1">

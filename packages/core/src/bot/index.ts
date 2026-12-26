@@ -57,6 +57,8 @@ export interface BotFeed {
   readonly summary?: string;
   /** The last date this feed covers. Days with no classes aren't listed, so the last day isn't it. */
   readonly until?: string;
+  /** Chill mode (ADR 0061): the student isn't attending, so nothing is sent unless they ask. */
+  readonly quiet?: boolean;
 }
 
 /**
@@ -426,6 +428,20 @@ export function decodeButton(data: string): Decoded | null {
   return null;
 }
 
+/** "/routine": which classes, when, for a day or the next one with classes. Works in chill mode too (ADR 0061). */
+export function routineMessage(feed: BotFeed, date: string, today: string): string {
+  const en = feed.lang === 'english';
+  const day = feed.days.find((d) => d.date === date);
+  const next = day?.classes.length ? day : feed.days.find((d) => d.date > date && d.classes.length);
+  const lines: string[] = [];
+  if (!day?.classes.length) {
+    const notes = day?.notes?.map(esc) ?? [];
+    lines.push(...(notes.length ? notes : [en ? `😴 No classes ${date === today ? 'today' : shortDate(date)}.` : `😴 ${date === today ? 'Aaj' : shortDate(date)} koi class nahi.`]));
+  }
+  if (next) lines.push(`${lines.length ? '\n' : ''}🗓️ <b>${next.date === today ? (en ? 'Today' : 'Aaj') : shortDate(next.date)}</b>`, ...next.classes.map((c) => `${clock12(c.start)} · ${esc(c.name)}`));
+  return lines.join('\n');
+}
+
 // ---------------------------------------------------------------- what's due
 
 const LATE_MORNING = '12:00';
@@ -462,7 +478,7 @@ export function dueBotMessages(feed: BotFeed, prefs: BotPrefs, now: { date: stri
   // The plan only reaches as far as the app last sent (7 days). A day before it runs out, ask once
   // for the app to be opened; the connection itself never expires.
   const last = feed.until ?? feed.days.at(-1)?.date;
-  if (last && now.date >= addDaysIso(last, -1) && now.time >= prefs.morning) {
+  if (last && !feed.quiet && now.date >= addDaysIso(last, -1) && now.time >= prefs.morning) {
     const key = `refresh@${last}`;
     if (!sent.has(key)) {
       const en = feed.lang === 'english';

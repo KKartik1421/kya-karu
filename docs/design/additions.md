@@ -111,3 +111,14 @@ Every animation, hover effect, micro-interaction or trending visual touch added 
 | 2026-12-21 | Guide faces in menus | Round faces cropped from each guide's art (emoji on their colour until art exists) in the phone menu and the app's side menu | Live |
 | 2026-12-21 | Squad button (website rail) | One round Sheru face with an indigo count badge that grows on hover; replaces the stacked faces | Live |
 | 2026-12-21 | 🏠 Home pill | A black pill with a house icon on every app screen that lifts on hover and tilts its icon | Live |
+| 2026-12-22 | Me: other accounts on this device | A 🔒 on each account that grows and tilts on hover | Live |
+| 2026-12-23 | App: Today | Chill mode card with floating "z z z"; comeback card with bobbing 🚀 and per-subject bars that grow to the best % still possible | Live |
+| 2026-12-23 | App: Attendance given sheet | Reason chips tilt and grow on hover; the class count rises in as the days change | Live |
+| 2026-12-23 | Site: feature reel | "Starting late?" card whose line draws itself back up to 75% | Live |
+| 2026-12-26 | App: Me page | Backup card: the 🎒 tilts and grows on hover; the "found your plan" preview rises in | Live |
+| 2026-12-26 | Everywhere | Film grain stands still on touch screens; website animations pause while out of view (looks the same, costs less) | Live |
+| 2026-12-26 | Photo or file: check it | A smudged time is filled once and lands on every class of that period; "Lots wrong? Read it with AI" | Live |
+| 2026-12-26 | App: everywhere | Bunty's "Are you sure?" box pops in with a wobbling Bunty on an orange circle | Live |
+| 2026-12-26 | Your own AI | The key guide's numbered steps pop in one by one | Live |
+| 2026-12-26 | Homepage on phones | Squad, "why" and "helper" cards become swipe rows; the comparison table opens with "+ more things Bunty does" | Live |
+| 2026-12-26 | Download version: app lock | Sheru's curtain opens to the PIN boxes; digits pop in as dots; the rescue code pops in a dashed ticket; the lock icon tilts on hover in the side menu | Live |

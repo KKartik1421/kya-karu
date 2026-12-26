@@ -5,6 +5,8 @@
  *   GET  /api/bot/status → { online, username?, test? } (is the bot running, real or test mode)
  * Settings (apps/web/.env.local): BOT_URL (default http://127.0.0.1:3011), BOT_API_SECRET.
  */
+import { allowLink, clientIp } from '@/lib/auth/limits';
+
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
@@ -28,14 +30,16 @@ export async function POST(req: Request, ctx: { params: Promise<{ action: string
   const { action } = await ctx.params;
   if (!ACTIONS.has(action)) return Response.json({ error: 'route' }, { status: 404 });
   const secret = process.env.BOT_API_SECRET?.trim() || (process.env.NODE_ENV !== 'production' ? DEV_SECRET : '');
-  if (!secret) return Response.json({ error: 'bot-off' }, { status: 503 });
+  // The bot on Cloudflare needs no shared secret (ADR 0065); the one on a computer does.
+  if (!secret && !process.env.BOT_URL?.trim()) return Response.json({ error: 'bot-off' }, { status: 503 });
+  if (action === 'link' && !(await allowLink(clientIp(req.headers)))) return Response.json({ error: 'busy' }, { status: 429 });
   const base = (process.env.BOT_URL?.trim() || 'http://127.0.0.1:3011').replace(/\/$/, '');
   const body = await req.text();
   if (body.length > 200_000) return Response.json({ error: 'too-big' }, { status: 413 });
   try {
     const res = await fetch(`${base}/${action}`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-kk-secret': secret },
+      headers: { 'content-type': 'application/json', ...(secret ? { 'x-kk-secret': secret } : {}) },
       body: body || '{}',
       signal: AbortSignal.timeout(10_000),
       cache: 'no-store',

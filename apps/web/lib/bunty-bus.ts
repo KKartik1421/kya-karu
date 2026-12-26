@@ -19,6 +19,8 @@ export interface BuntyAction {
 export interface BuntyMessage extends Line {
   readonly id: number;
   readonly action?: BuntyAction;
+  /** Stays until the student closes it (a reminder nobody saw is no reminder). */
+  readonly stay?: boolean;
 }
 
 let messages: BuntyMessage[] = [];
@@ -30,11 +32,11 @@ const emit = () => listeners.forEach((l) => l());
  * Show a pop-up. `asked` is true when the student tapped Bunty themselves, so it
  * shows in "asked" mode too. Light "fine" notes only show in active mode.
  */
-export function buntySay(line: Line, options: { action?: BuntyAction; asked?: boolean } = {}): void {
+export function buntySay(line: Line, options: { action?: BuntyAction; asked?: boolean; stay?: boolean } = {}): void {
   const { mode } = buntyPrefs(readData());
   if (mode === 'off' && !options.asked) return;
   if (mode === 'asked' && !options.asked) return;
-  const msg: BuntyMessage = { ...line, id: nextId++, ...(options.action ? { action: options.action } : {}) };
+  const msg: BuntyMessage = { ...line, id: nextId++, ...(options.action ? { action: options.action } : {}), ...(options.stay ? { stay: true } : {}) };
   // Newest on top; never pile up more than three.
   messages = [msg, ...messages].slice(0, 3);
   emit();
@@ -42,6 +44,12 @@ export function buntySay(line: Line, options: { action?: BuntyAction; asked?: bo
 
 export function buntyDismiss(id: number): void {
   messages = messages.filter((m) => m.id !== id);
+  emit();
+}
+
+/** Everything on screen is out of date (chill mode switched): start clean. */
+export function buntyClear(): void {
+  messages = [];
   emit();
 }
 

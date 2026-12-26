@@ -18,8 +18,7 @@ export default function OfflinePage() {
         <span className="text-indigo">no tension.</span>
       </h1>
       <p style={{ '--i': 2 } as React.CSSProperties} className="max-w-sm text-sm text-mute">
-        This screen isn&apos;t saved on your phone yet. Your attendance, marking, bunks, graphs and Bunty&apos;s phrases all work offline. Net aate hi sab
-        normal.
+        This screen isn&apos;t saved on your phone yet. Your attendance, marking, bunks, graphs and Bunty&apos;s phrases all work offline. The rest comes back with the net.
       </p>
       <div style={{ '--i': 3 } as React.CSSProperties} className="grid gap-2">
         {features.map((f) => (

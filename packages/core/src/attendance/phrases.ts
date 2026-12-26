@@ -42,7 +42,8 @@ export interface PlanPart {
 export type CalendarKind = 'holiday' | 'local-holiday' | 'vacation' | 'exam-period';
 
 /** exams: "exams kab khatam honge?"; trip: "ticket kab book karu?", "ghar kab ja sakta hoon?" */
-export type AskTopic = 'bunks' | 'percent' | 'go' | 'danger' | 'subject' | 'leave' | 'days-off' | 'exams' | 'trip';
+/** routine: "aaj ka routine kya hai", "DBMS ki class kab hai" (ADR 0061). */
+export type AskTopic = 'routine' | 'bunks' | 'percent' | 'go' | 'danger' | 'subject' | 'leave' | 'days-off' | 'exams' | 'trip';
 
 export type Intent =
   /** `to`: the same marks for every class day up to this date ("monday se wednesday nahi gaya"). */
@@ -56,12 +57,20 @@ export type Intent =
   | { readonly kind: 'teacher-leave'; readonly subjectIds: readonly string[]; readonly from: IsoDate; readonly to: IsoDate }
   /** "aaj DBMS ki jagah OS hua": that slot counts for another subject (ADR 0057). */
   | { readonly kind: 'swap'; readonly date: IsoDate; readonly from: string; readonly to: string }
+  /** "7 din seminar hai, HOD attendance denge": attendance given for any reason (ADR 0061). */
+  | { readonly kind: 'duty'; readonly from: IsoDate; readonly to: IsoDate; readonly name: string }
+  /** "chill mode on". `sure: false` for a grumble ("kya rakha hai class mein"): offer it, don't switch. */
+  | { readonly kind: 'chill'; readonly sure: boolean }
+  /** "aaj se start kar raha hoon class attend karna": attending from this day (ADR 0061). */
+  | { readonly kind: 'start'; readonly date: IsoDate }
   | {
       readonly kind: 'ask';
       readonly topic: AskTopic;
       readonly date?: IsoDate;
       readonly to?: IsoDate;
       readonly subjectIds?: readonly string[];
+      /** Routine only: the whole week. */
+      readonly week?: true;
       /** Which exams a question is about, if it says. */
       readonly exam?: 'mid' | 'end';
     }
@@ -127,6 +136,10 @@ const DEVANAGARI_WORDS: Record<string, string> = {
   मैथ्स: 'maths', मैथ: 'maths', गणित: 'maths', फिजिक्स: 'physics', केमिस्ट्री: 'chemistry', नेटवर्क्स: 'networks', नेटवर्क: 'networks',
   डेटाबेस: 'database', ऑपरेटिंग: 'operating', सिस्टम: 'system', सिस्टम्स: 'systems', इंग्लिश: 'english', अंग्रेजी: 'english', हिंदी: 'hindi',
   सेमेस्टर: 'semester', दिन: 'din', डेंजर: 'danger', खतरे: 'danger', ख़तरे: 'danger', में: 'mein', मेरा: 'mera', मेरी: 'mera', मेरे: 'mera',
+  रूटीन: 'routine', रुटीन: 'routine', टाइमटेबल: 'timetable', टाइम: 'time', टेबल: 'table', शेड्यूल: 'schedule', अगली: 'agli', अब: 'ab', कब: 'kab',
+  शुरू: 'shuru', शुरु: 'shuru', स्टार्ट: 'start', रहा: 'raha', रही: 'raha', चिल: 'chill', मोड: 'mode', ऑन: 'on', रखा: 'rakha', इस: 'is', परवाह: 'parwah', फिक्र: 'fikar',
+  सेमिनार: 'seminar', सेमीनार: 'seminar', वर्कशॉप: 'workshop', वर्कशाप: 'workshop', प्रोग्राम: 'program', कार्यक्रम: 'program', कल्चरल: 'cultural', फेस्ट: 'fest', स्पोर्ट्स: 'sports', एचओडी: 'hod',
+  मिलेगी: 'milegi', मिलेगा: 'milegi', मिल: 'mil', देंगे: 'denge', देगा: 'denge', देगी: 'denge', दी: 'di', दिया: 'di', सात: 'saat', पांच: 'paanch', पाँच: 'paanch', दस: 'das', पिछले: 'pichle',
   और: 'aur', पर: 'par', लेकिन: 'lekin', फिर: 'phir', सिर्फ़ही: 'sirf',
 };
 
@@ -574,6 +587,10 @@ export function understand(text: string, ctx: PhraseContext): Intent {
   const dates = findDates(t, ctx.today, past);
   const rel = relativeDay(t, ctx.today, past);
 
+  // Attendance given, chill mode, starting late, the routine (ADR 0061).
+  const away = timeAway(t, ctx, dates, rel, past, isQuestion);
+  if (away) return away;
+
   // Changes to a subject's classes (ADR 0057), before holidays: "chutti pe" is about a teacher here.
   const special = classChange(t, ctx, dates, rel, past);
   if (special) return special;
@@ -710,6 +727,94 @@ function classChange(t: string, ctx: PhraseContext, dates: DateHit | null, rel: 
     }
   }
   void past;
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// Attendance given, chill mode, starting late, the routine (ADR 0061)
+// ---------------------------------------------------------------------------
+
+/** Reasons a college gives attendance for, and how to name them. Any other reason works with "attendance milegi". */
+const REASONS: readonly [RegExp, string][] = [
+  [/\bworkshops?\b/, 'Workshop'],
+  [/\bseminars?\b/, 'Seminar'],
+  [/\bwebinars?\b/, 'Webinar'],
+  [/\bcultural\b|\bprogram(me)?s?\b|\bannual (day|function)\b/, 'Cultural program'],
+  [/\bhackathons?\b/, 'Hackathon'],
+  [/\b(tech ?fest|fest|fests)\b/, 'Fest'],
+  [/\b(sports?|tournament|match|khel)\b/, 'Sports'],
+  [/\b(ncc|nss)\b/, 'NCC / NSS'],
+  [/\bconference\b/, 'Conference'],
+  [/\b(competition|contest|quiz)\b/, 'Competition'],
+  [/\b(industrial|industry|college|field) (visit|trip)\b/, 'College visit'],
+  [/\b(training|bootcamp|camp)\b/, 'Training'],
+  [/\bplacement (drive|talk|training)\b/, 'Placement drive'],
+  [/\b(volunteer|volunteering|event)\b/, 'College event'],
+  [/\bduty\b/, 'Duty'],
+];
+const GIVEN = /\battendance\b.*\b(milegi|milega|milegy|mil|mili|denge|dega|degi|de|di|given|give|gives|granted|grant|count|lagegi|lagega|lagi|lag)\b|\b(give|gives|gave|giving|get|got|given|granted)\b.*\battendance\b/;
+const REFUSED = /\battendance (nahi|not)\b|\bnahi (milegi|milega|mili|mil|denge|dega|degi|di|de|lagegi|lagi|count)\b|\b(no|without) attendance\b|\b(wont|not|didnt|dont) (give|get|count|be given)\b/;
+const SPAN = /\b(\d{1,3}|ek|do|teen|chaar|paanch|chhe|saat|aath|das|one|two|three|four|five|ten)\s*(din|days?|hafte|hafta|weeks?|mahina|mahine|months?)\b/;
+
+function timeAway(t: string, ctx: PhraseContext, dates: DateHit | null, rel: IsoDate | null, past: boolean, isQuestion: boolean): Intent | null {
+  const ids = findSubjects(t, ctx.subjects);
+
+  // Attendance given: "kal se 7 din workshop hai, HOD attendance denge".
+  const reason = REASONS.find(([re]) => re.test(t))?.[1];
+  const given = GIVEN.test(t);
+  const span = SPAN.exec(t);
+  const ranged = !!dates && dates.to !== dates.from;
+  const teacherAway = /\bteacher\b/.test(t) && !given;
+  if (!isQuestion && !ids.length && !teacherAway && !REFUSED.test(t) && !/\b(exam|proxy)\b/.test(t) && (reason ? given || span || ranged : given && (span || ranged || /\bhod\b/.test(t)))) {
+    // The length is taken out first: "20 se 7 din" isn't the 20th to the 7th.
+    const rest = span ? t.replace(span[0], ' ').replace(/\b(\d{1,2})(?:st|nd|rd|th)? se\b/, '$1 tarikh') : t;
+    const at = span ? findDates(rest, ctx.today, past) : dates;
+    const n = span ? Math.min(120, (NUM[span[1]!] ?? (Number(span[1]) || 1)) * (UNITS[span[2]!] ?? 1)) : 1;
+    const back = /\b(pichle|last|past|previous)\b/.test(t) || /\b(tha|was)\b/.test(t);
+    let from: IsoDate;
+    let to: IsoDate;
+    if (at && at.to !== at.from) ({ from, to } = at);
+    else if (!span && at && /\b(tak|till|until)\b/.test(t)) [from, to] = [ctx.today, at.from];
+    else if (span && !at && !rel && back) [from, to] = [addDays(ctx.today, 1 - n), ctx.today];
+    else {
+      from = at?.from ?? rel ?? ctx.today;
+      to = addDays(from, n - 1);
+    }
+    if (compareDates(from, to) <= 0) return { kind: 'duty', from, to, name: reason ?? 'Attendance given' };
+  }
+
+  // Starting: "aaj se class attend karna start kar raha hoon", "chill mode off".
+  if (/\bchill mode (off|band|hata|hatao|khatam|over)\b/.test(t)) return { kind: 'start', date: rel ?? ctx.today };
+  const fromDay = /\b(aaj|kal|parso|ab|abhi|today|tomorrow|tarikh|\d{1,2}(?:st|nd|rd|th)?|\w+day|\w+var) (hi )?se\b|\b(from|starting) (today|now|tomorrow|next|\d|\w+day)/.test(t) || /\b(ab|now)\b.*\b(start|shuru)\b/.test(t);
+  const doing = /\b(start|shuru) (kar|karunga|karna|karta|karti|karte|kiya|attending|going|coming)\b|\b(attend|jaunga|willgo|regular|aaunga|aaungi)\b|\bclass (jaana|ja|jaa) ?(raha|rahi|shuru|start)?\b/.test(t);
+  const otherThing = /\b(exam|chutti|holiday|vacation|leave|workshop|seminar|gym|padhai|study|studying|ghar|home|trip|diet|nahi|not|wont|dont|bunk|skip|lunch|lab|pehli|dusri|teesri|sirf|first|second|third|last)\b/.test(t);
+  if (!isQuestion && fromDay && doing && !otherThing && !ids.length && !ranged) {
+    const at = dates ?? findDates(t.replace(/\b(\d{1,2})(?:st|nd|rd|th)? se\b/, '$1 tarikh'), ctx.today, past);
+    return { kind: 'start', date: at?.from ?? rel ?? ctx.today };
+  }
+
+  // Chill mode: said plainly, or only grumbled about.
+  if (
+    /\bchill mode\b/.test(t) ||
+    /\b(attendance|class) ki (koi )?(parwah|parvah|fikar|fikr|tension) nahi\b/.test(t) ||
+    /\b(don't|dont|don t|do not) (really )?care\b.*\b(attendance|class|bunk)\b/.test(t) ||
+    /\b(attendance|bunk) (mat|nahi) (gin|ginna|count|track)\b/.test(t) ||
+    /\b(stop|dont|don't) (count|counting|track|tracking)\b.*\b(attendance|bunk|class)?\b/.test(t)
+  )
+    return { kind: 'chill', sure: true };
+  if (!ids.length && /\bkya rakha\b/.test(t) && /\bclass\b/.test(t)) return { kind: 'chill', sure: false };
+
+  // The routine: which classes, when.
+  const examWord = /\b(exam|mid sem|end sem|viva|date sheet)\b/.test(t);
+  const deciding = /\b(jaun|jaunga|jaana|skip|bunk|miss|attend|chhod|gaya|went|nahi|bache|left|safe|percent)\b/.test(t);
+  const named = /\b(routine|rutin|time ?table|schedule)\b/.test(t) && !/\b(change|edit|add|upload|photo|daal|dal|badal|badalna|banana|set)\b/.test(t);
+  const which = /\b(next|agli) class\b|\b(kaunsi|kaunsa|kaun si|kaun kaun si|kitne|which|what) class\b|\bhow many class\b/.test(t) || (isQuestion && /\bclass hai\b/.test(t));
+  const whenIs = ids.length > 0 && /\b(kab|kitne baje|when|what time)\b/.test(t);
+  if (!examWord && !deciding && (named || which || whenIs)) {
+    const week = /\b(hafte|hafta|week|weekly|sab)\b/.test(t);
+    const date = dates?.from ?? rel;
+    return { kind: 'ask', topic: 'routine', ...(date ? { date } : {}), ...(ids.length ? { subjectIds: ids } : {}), ...(week ? { week: true as const } : {}) };
+  }
   return null;
 }
 

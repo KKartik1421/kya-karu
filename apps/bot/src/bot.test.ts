@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { BotFeed } from '@kyakaru/core/bot';
 import { Bunty, cleanFeed, cleanPrefs } from './bot';
 import { Store } from './store';
@@ -23,7 +23,7 @@ const feed: BotFeed = {
 function setup(at: string) {
   const tg = fakeTelegram();
   let now = new Date(at);
-  const bunty = new Bunty(new Store(null), tg, () => now, 0);
+  const bunty = new Bunty(new Store(), tg, () => now, 0);
   return { tg, bunty, setTime: (t: string) => (now = new Date(t)) };
 }
 
@@ -101,6 +101,66 @@ describe('Bunty bot', () => {
     await bunty.handle({ update_id: 2, callback_query: { id: 'q', from: { id: 7 }, data: 'm|a|2026-12-21|s1', message: { message_id: 5, chat: { id: 7 } } } });
     expect(tg.toasts.at(-1)).toContain('connect');
     expect(bunty.sync('x'.repeat(30), feed, null)).toBeNull();
+  });
+
+  it('drops days and time zones that do not exist', () => {
+    const one = (date: string) => ({ date, classes: [] });
+    const f = cleanFeed({ days: ['2026-99-99', '2026-02-30', '2026-12-21'].map(one), trips: [{ from: '2026-13-01', to: '2026-12-25' }, { from: '2026-12-24', to: '2026-12-32' }], until: '2026-99-99' })!;
+    expect(f.days.map((d) => d.date)).toEqual(['2026-12-21']);
+    expect(f.trips).toEqual([]);
+    expect(f.until).toBeUndefined();
+    expect(cleanPrefs({ tz: 'Foo/Bar' })!.tz).toBe('Asia/Kolkata');
+    expect(cleanPrefs({ tz: 'Europe/London' })!.tz).toBe('Europe/London');
+  });
+
+  it("one student's broken data never stops the others' reminders", async () => {
+    const { tg, bunty } = setup('2026-12-21T03:00:00Z'); // 8:30 IST
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const join = async (chat: number) => {
+      const { token, code } = bunty.link();
+      await bunty.handle({ update_id: chat, message: { message_id: chat, chat: { id: chat }, text: `/start ${code}` } });
+      bunty.sync(token, feed, {});
+      return bunty.store.byToken(token)!;
+    };
+    // Broken data already in the file, saved before it was checked: the first link in line.
+    const bad = await join(1);
+    bad.prefs = { ...bad.prefs, tz: 'Foo/Bar' };
+    const alsoBad = await join(2);
+    alsoBad.feed = { ...feed, until: '2026-99-99' };
+    await join(3);
+    const unused = bunty.link();
+    bunty.store.byToken(unused.token)!.codeExp = 0;
+
+    tg.outbox.length = 0;
+    expect(await bunty.tick()).toBe(1);
+    expect(tg.outbox.map((m) => m.chatId)).toEqual([3]);
+    expect(await bunty.tick()).toBe(0); // still never twice
+    expect(log).toHaveBeenCalledTimes(2); // once per broken link, not every tick
+    expect(bunty.store.byToken(unused.token)).toBeNull(); // old codes are still cleared
+    log.mockRestore();
+
+    // The app's next sync sends good settings: that student's reminders are back.
+    bunty.sync(bad.token, feed, {});
+    expect(await bunty.tick()).toBe(1);
+    expect(tg.outbox.at(-1)!.chatId).toBe(1);
+  });
+
+  it('chill mode: sends nothing, but /routine answers (ADR 0061)', async () => {
+    const { tg, bunty, setTime } = setup('2026-12-21T03:00:00Z');
+    const { token, code } = bunty.link();
+    await bunty.handle({ update_id: 1, message: { message_id: 1, chat: { id: 9 }, text: `/start ${code}` } });
+    bunty.sync(token, { ...feed, quiet: true, days: feed.days.map((d) => ({ ...d, away: true })) }, { morning: '07:00', evening: '20:00' });
+    const before = tg.outbox.length;
+    for (const at of ['2026-12-21T03:05:00Z', '2026-12-21T15:00:00Z', '2027-02-01T03:05:00Z']) {
+      setTime(at);
+      expect(await bunty.tick()).toBe(0);
+    }
+    expect(tg.outbox).toHaveLength(before);
+    setTime('2026-12-21T03:10:00Z');
+    for (const text of ['/routine', 'aaj ka routine kya hai']) {
+      await bunty.handle({ update_id: 3, message: { message_id: 3, chat: { id: 9 }, text } });
+      expect(tg.outbox.at(-1)!.html).toContain('DBMS');
+    }
   });
 
   it('/stop disconnects', async () => {

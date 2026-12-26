@@ -140,7 +140,7 @@ self.addEventListener('fetch', (e) => {
   if (url.pathname.startsWith('/api/') || url.pathname === '/sw.js') return;
   if (req.headers.get('RSC') === '1' || url.searchParams.has('_rsc')) return;
   if (req.mode === 'navigate') return e.respondWith(page(req));
-  if (url.pathname.startsWith('/_next/static/') || url.pathname.startsWith('/icons/')) return e.respondWith(forever(req));
+  if (url.pathname.startsWith('/_next/static/') || url.pathname.startsWith('/icons/') || url.pathname.startsWith('/ocr/')) return e.respondWith(forever(req));
   if (FILES.includes(url.pathname)) return e.respondWith(fresh(req));
 });
 

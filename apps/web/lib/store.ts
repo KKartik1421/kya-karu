@@ -9,7 +9,7 @@ import type { IntroAnswers } from '@kyakaru/core';
 import { onAccountChange, scopedKey } from './account';
 import { useSyncExternalStore } from 'react';
 import type { CalendarEntry, ExamPaper, ExamSchedule, IsoDate, Period, RoughDate, SaturdayRule, TimetableSlot, TravelMode } from '@kyakaru/core/calendar';
-import { DEFAULT_PERIODS } from '@kyakaru/core/calendar';
+import { DEFAULT_PERIODS, addDays } from '@kyakaru/core/calendar';
 import type { TelegramLink } from './bot-feed';
 import type { ExcusedPolicy, Marks, TargetSetting } from '@kyakaru/core/attendance';
 
@@ -124,6 +124,21 @@ export interface TeacherLeave {
   readonly to: IsoDate;
 }
 
+/**
+ * Days with attendance given (ADR 0061): a seminar, workshop, cultural program, sports, anything.
+ * `before` is what each class was marked before its day was credited, so deleting puts it back.
+ */
+export interface DutyDays {
+  readonly id: string;
+  /** The reason, in the student's words: "Workshop", "Cultural program"… */
+  readonly name: string;
+  readonly from: IsoDate;
+  readonly to: IsoDate;
+  /** `attended`: the HOD gives attendance. `excused`: counted by the college's leave rule. */
+  readonly credit: 'attended' | 'excused';
+  readonly before?: Readonly<Record<string, Marks[string] | null>>;
+}
+
 /** One class outside the timetable: a single 2-hour DBMS class on a Saturday (ADR 0042). */
 export interface ExtraClass {
   readonly id: string;
@@ -172,6 +187,12 @@ export interface AppData {
   readonly extraClasses?: readonly ExtraClass[];
   /** Teachers away for some days (ADR 0057). */
   readonly teacherLeaves?: readonly TeacherLeave[];
+  /** Days with attendance given: seminar, workshop, cultural program, anything (ADR 0061). */
+  readonly duties?: readonly DutyDays[];
+  /** Chill mode (ADR 0061): not attending, no numbers, no nagging. `until`: starting on that day. */
+  readonly chill?: { readonly since: IsoDate; readonly until?: IsoDate };
+  /** The student started late (ADR 0061): the day, and the classes counted as bunked then. */
+  readonly comeback?: { readonly from: IsoDate; readonly filled: readonly string[]; readonly hidden?: true };
   /**
    * Swapped classes (ADR 0057): by session key, the subject actually taught in that slot.
    * "DBMS ki jagah OS hua" → the slot counts for OS, and DBMS doesn't count that day.
@@ -247,6 +268,10 @@ export interface SemesterSnapshot {
   readonly entries: readonly StoredEntry[];
   readonly holidayOverrides: Readonly<Record<string, boolean>>;
   readonly marks: Marks;
+  /** Class changes that decide what counted (ADR 0042, 0057). Missing in semesters archived before 2026-12-26. */
+  readonly swaps?: AppData['swaps'];
+  readonly teacherLeaves?: AppData['teacherLeaves'];
+  readonly extraClasses?: AppData['extraClasses'];
 }
 
 /** A finished semester: a full copy, or numbers typed in from the college portal. */
@@ -295,6 +320,13 @@ function read(): AppData {
     const raw = window.localStorage.getItem(dataKey());
     cache = raw ? migrate({ ...EMPTY_DATA, ...(JSON.parse(raw) as Partial<AppData>), version: 1 }) : EMPTY_DATA;
   } catch {
+    // Unreadable: keep the original aside, or the next save would write over it.
+    try {
+      const raw = window.localStorage.getItem(dataKey());
+      if (raw) window.localStorage.setItem(`${dataKey()}:damaged`, raw);
+    } catch {
+      // Storage blocked: nothing to keep.
+    }
     cache = EMPTY_DATA;
   }
   return cache;
@@ -305,12 +337,15 @@ export function readData(): AppData {
   return typeof window === 'undefined' ? EMPTY_DATA : read();
 }
 
+export const SAVE_FAILED = 'kk:save-failed';
+
 function write(data: AppData): void {
   cache = data;
   try {
     window.localStorage.setItem(dataKey(), JSON.stringify(data));
   } catch {
-    // Storage full or blocked: keep working in memory for this visit.
+    // Storage full or blocked: keep working in memory for this visit, and say so (BuntyHost).
+    window.dispatchEvent(new Event(SAVE_FAILED));
   }
   listeners.forEach((l) => l());
 }
@@ -379,6 +414,9 @@ export function startNewSemester(keepSubjectsAndTimetable: boolean, options: { l
         entries: d.entries,
         holidayOverrides: d.holidayOverrides,
         marks: d.marks,
+        swaps: d.swaps ?? {},
+        teacherLeaves: d.teacherLeaves ?? [],
+        extraClasses: d.extraClasses ?? [],
       },
     };
     // This semester's official exams become the student's own past record (anchored to this semester).
@@ -390,11 +428,17 @@ export function startNewSemester(keepSubjectsAndTimetable: boolean, options: { l
       exams,
       history: [...d.history, past],
       semester: null,
-      subjects: keepSubjectsAndTimetable ? d.subjects.map((s) => { const { baseline: _b, ...rest } = s; return rest; }) : [],
-      slots: keepSubjectsAndTimetable ? d.slots : [],
+      subjects: keepSubjectsAndTimetable ? d.subjects.map((s) => { const { baseline: _b, endedOn: _e, ...rest } = s; return rest; }) : [],
+      slots: keepSubjectsAndTimetable ? d.slots.filter((s) => !s.validTo) : [],
       entries: [],
       marks: {},
+      swaps: {},
+      teacherLeaves: [],
+      extraClasses: [],
       leaves: [],
+      duties: [],
+      chill: undefined,
+      comeback: undefined,
       dayPlans: {},
     };
   });
@@ -456,6 +500,29 @@ export function retireSlots(d: AppData, ids: ReadonlySet<string>, yesterday: Iso
   return d.slots.flatMap((s) => {
     if (!ids.has(s.id)) return [s];
     if (!marked.has(s.id)) return [];
-    return [{ ...s, validTo: s.validTo && s.validTo < yesterday ? s.validTo : yesterday }];
+    // Today's class is already marked: it still counts, so the class ends today.
+    const last = d.marks[`${addDays(yesterday, 1)}|${s.id}`] ? addDays(yesterday, 1) : yesterday;
+    return [{ ...s, validTo: s.validTo && s.validTo < last ? s.validTo : last }];
   });
+}
+
+/**
+ * Saves an edited class. Moving one that already has attendance to another day, subject or weight
+ * must not rewrite past weeks: the old class ends and the new one starts after it.
+ */
+export function editSlot(d: AppData, id: string, next: ClassSlot, today: IsoDate): ClassSlot[] {
+  const old = d.slots.find((s) => s.id === id);
+  const moved = old && (old.weekday !== next.weekday || old.subjectId !== next.subjectId || (old.weight ?? 1) !== (next.weight ?? 1));
+  const slots = moved ? retireSlots(d, new Set([id]), addDays(today, -1)) : d.slots;
+  const ended = moved ? slots.find((s) => s.id === id) : undefined;
+  if (!ended) return d.slots.map((s) => (s.id === id ? next : s));
+  return [...slots, { ...next, id: newId('slot'), validFrom: addDays(ended.validTo!, 1) }];
+}
+
+/** Ticks a day back on: undoes an end from today, or starts fresh without reaching into past weeks. */
+export function resumeSlot(d: AppData, slot: ClassSlot, today: IsoDate): ClassSlot[] {
+  const ended = d.slots.filter((s) => s.subjectId === slot.subjectId && s.weekday === slot.weekday && s.validTo);
+  const justNow = ended.find((s) => s.validTo! >= addDays(today, -1));
+  if (justNow) return d.slots.map((s) => { if (s.id !== justNow.id) return s; const { validTo: _v, ...rest } = s; return rest; });
+  return [...d.slots, ended.length ? { ...slot, validFrom: today } : slot];
 }

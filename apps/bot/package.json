@@ -9,7 +9,8 @@
     "start": "tsx src/main.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "set-profile": "node scripts/set-profile.mjs"
+    "set-profile": "node scripts/set-profile.mjs",
+    "online": "node scripts/online.mjs"
   },
   "dependencies": {
     "@kyakaru/core": "workspace:*"

@@ -7,7 +7,7 @@
 import { sessionKey } from '@kyakaru/core/attendance';
 import { addDays, type IsoDate } from '@kyakaru/core/calendar';
 import { tripBookings, tripName } from './trips';
-import type { AttendanceModel } from './model';
+import { isChill, type AttendanceModel } from './model';
 import type { AppData, ReminderPrefs } from './store';
 
 export const DEFAULT_REMINDERS: ReminderPrefs = { evening: true, time: '20:00', booking: true, notify: false };
@@ -31,8 +31,8 @@ const short = (d: IsoDate) => `${Number(d.slice(8, 10))} ${MONTHS[Number(d.slice
 
 /** Today's classes not marked yet (classes inside a saved trip don't count). */
 export function unmarkedToday(data: AppData, model: AttendanceModel, today: IsoDate): number {
-  if (!model.ready || inLeave(today, data)) return 0;
-  return model.sessions.filter((s) => s.date === today && !data.marks[sessionKey(s.date, s.slotId)]).length;
+  if (!model.ready || inLeave(today, data) || isChill(data, today)) return 0;
+  return model.open.filter((s) => s.date === today && !data.marks[sessionKey(s.date, s.slotId)]).length;
 }
 
 /**

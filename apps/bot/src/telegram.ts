@@ -35,7 +35,8 @@ export interface Telegram {
 const keyboard = (buttons?: readonly (readonly BotButton[])[]) =>
   buttons ? { inline_keyboard: buttons.map((row) => row.map((b) => ({ text: b.text, callback_data: b.data }))) } : undefined;
 
-export async function realTelegram(token: string): Promise<Telegram> {
+/** With `username` given, Telegram isn't asked for it first. */
+export async function realTelegram(token: string, username?: string): Promise<Telegram> {
   const call = async <T>(method: string, body: Record<string, unknown>, timeoutMs = 15_000): Promise<T> => {
     const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
       method: 'POST',
@@ -47,9 +48,8 @@ export async function realTelegram(token: string): Promise<Telegram> {
     if (!json.ok) throw new Error(`Telegram ${method}: ${json.description ?? res.status}`);
     return json.result as T;
   };
-  const me = await call<{ username: string }>('getMe', {});
   return {
-    username: me.username,
+    username: username ?? (await call<{ username: string }>('getMe', {})).username,
     getUpdates: (offset, timeoutS) => call<TgUpdate[]>('getUpdates', { offset, timeout: timeoutS, allowed_updates: ['message', 'callback_query'] }, (timeoutS + 10) * 1000),
     sendMessage: async (chatId, html, buttons) => {
       const m = await call<{ message_id: number }>('sendMessage', { chat_id: chatId, text: html, parse_mode: 'HTML', link_preview_options: { is_disabled: true }, reply_markup: keyboard(buttons) });

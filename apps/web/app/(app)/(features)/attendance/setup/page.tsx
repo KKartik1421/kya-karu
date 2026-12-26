@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { getFeature } from '@kyakaru/core';
 import { workingDaysSummary } from '@kyakaru/core/calendar';
 import { Button, Eyebrow, PageHeader } from '@/components/ui';
+import { askFirst } from '@/components/ask-first';
 import { allEntries, calendarRules, localToday } from '@/lib/model';
 import { sampleData } from '@/lib/sample';
 import { EMPTY_DATA, isActiveSlot, replaceData, useAppData, useHydrated } from '@/lib/store';
@@ -116,7 +117,7 @@ export default function SetupHub() {
           <Button
             variant="ghost"
             className="flex-1"
-            onClick={() => window.confirm('Delete your semester, subjects, timetable, holidays and marks on this device?') && replaceData(EMPTY_DATA)}
+            onClick={async () => (await askFirst('Delete your semester, subjects, timetable, holidays and marks on this device?', 'Yes, start over')) && replaceData(EMPTY_DATA)}
           >
             Start over
           </Button>

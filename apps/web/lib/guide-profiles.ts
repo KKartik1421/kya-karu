@@ -6,6 +6,7 @@
  * Keep it true: "can see" / "can't see" must match the code and docs/agents/<guide>.md.
  * A guide that isn't live yet describes the plan, and says so.
  */
+import { DOWNLOAD, TELEGRAM, forDownload } from './edition';
 
 export interface GuideProfile {
   /** One line under the name, in their voice. */
@@ -46,7 +47,7 @@ const PLANNED_PRIVACY = [
   'Nothing shared with your college, friends or anyone else',
 ];
 
-export const GUIDE_PROFILES: Readonly<Record<string, GuideProfile>> = {
+const PROFILES: Readonly<Record<string, GuideProfile>> = {
   bunty: {
     hello: '“Uth ja yaar, OS 74% pe hai. Aaj toh jaana padega.” ⏰',
     what: [
@@ -60,6 +61,8 @@ export const GUIDE_PROFILES: Readonly<Record<string, GuideProfile>> = {
       { when: 'Before class', text: 'Thinking of skipping? Mark it, and Bunty pops up if it drops a subject below 75%: “Mujhe lagta hai तुझे जाना चाहिए 🙏”, with Undo.' },
       { when: 'Sir didn’t come', text: 'Tap the 🎤 and say “aaj sir nahi aaye”. Bunty marks it as No class right there and shows exactly what he changed. Then he asks if sir is away for longer: “Sharma sir 2 hafte chhutti pe hain” and only that teacher’s classes drop out for those days.' },
       { when: 'Class swapped', text: 'Teachers swapped slots? Tap 🔁 on the class, or say “aaj DBMS ki jagah OS hua”. That slot counts for OS, and Bunty offers to swap the other one back too.' },
+      { when: 'Seminar, fest or sports', text: 'HOD giving attendance for 7 days? Add it in Holidays & exams, or say “7 din seminar hai, HOD attendance denge”. Any reason works. Those classes count as attended, each on its own day.' },
+      { when: 'Not in the mood', text: 'Say “chill mode on”. No numbers, no reminders; he still tells you your routine when you ask. A month later say “aaj se class start kar raha hoon” and he works out what’s gone, what’s left and the date you’re back at your target.' },
       { when: 'Evening', text: 'At 8 PM (your pick) he reminds you to mark today, if you haven’t. On Telegram it’s three taps: which class → what happened → “Analysis update ho gaya”. Bunk a must-go class and a moment later he warns you that your plan has a problem.' },
       { when: 'Planning a trip', text: 'Add it in Holidays & exams: after mid-sem, after end-sems or any dates. Bunty says till when it’s fine, warns you before a risky one, and Leave analysis shows every subject before and after.' },
       { when: 'Before exams', text: 'Set your exam dates in Dates & target: a rough guess is fine. From seniors’ date sheets he predicts when exams end and the day train booking opens. Two days before the trip: “ticket abhi book kar”.' },
@@ -71,14 +74,14 @@ export const GUIDE_PROFILES: Readonly<Record<string, GuideProfile>> = {
       'Your attendance marks (went, bunked, no class, leave)',
       'Your semester dates, college minimum and your own target %',
       'A lenient prof’s subject on its own, with your own aim for it, never mixed into your overall %',
-      'Teacher leaves, swapped classes and subjects whose classes are over, as you tell him',
+      'Days your college gives attendance for, teacher leaves, swapped classes and subjects whose classes are over, as you tell him',
       'Holidays: India’s calendar plus the college and local holidays you add',
       'Exam dates you set (mid-sem, end-sem, labs), seniors’ date sheets you add, and trips you plan',
       'The Bunty browser extension, if you install it: only the next 7 days’ reminders, handed over by KYA KARU on your device',
       'Bunty on Telegram, if you connect it: the next 7 days’ class names, times and his call on each, your overall %, your trips, and the taps and lines you send him there',
       'Your email and password, only to sign you in: a 6-digit code is emailed to you, and your password is stored only in locked (hashed) form on your device',
       'Your microphone, only while you tap the 🎤 (your browser turns speech into text; in Chrome that’s Google’s speech service)',
-      'A timetable photo or file, only the one you choose to upload',
+      'A timetable photo or file you pick, read right on your phone',
       'When his phrases don’t understand you: your message, subject names and attendance numbers go to the AI so it can work it out (20 a day, never your name)',
     ],
     cantSee: [
@@ -158,3 +161,21 @@ export const GUIDE_PROFILES: Readonly<Record<string, GuideProfile>> = {
     cantSee: ['Your messages, contacts or other apps', 'Anything shared with your college or family'],
   },
 };
+
+/** Bunty without the extension or an email account: the download version (ADR 0064). */
+function downloaded(p: GuideProfile): GuideProfile {
+  const day: Record<string, string> = {
+    'Night before or morning': 'Open KYA KARU and Bunty pops up with today’s must-go classes. His workspace has the plan for the day, the week and the semester.' + (TELEGRAM ? ' Connect Telegram and the plan comes there too, with the app closed.' : ''),
+    Evening: 'If today isn’t marked by 8 PM (your pick), Bunty reminds you while KYA KARU is open. Bunk a must-go class and he warns you that your plan has a problem.' + (TELEGRAM ? ' On Telegram, marking is three taps.' : ''),
+  };
+  const lines = (xs: readonly string[]) => forDownload(xs.filter((x) => !x.startsWith('Your email and password') && !x.startsWith('Anything in the background')).map((x) => (TELEGRAM ? x : x.replace(', and never to Telegram', ''))));
+  return {
+    ...p,
+    day: p.day.map((d) => (day[d.when] ? { ...d, text: day[d.when]! } : d)),
+    canSee: [...lines(p.canSee), 'Your app lock, only as a locked (hashed) copy on this laptop'],
+    cantSee: [...lines(p.cantSee), TELEGRAM ? 'Anything while KYA KARU is closed: only the Telegram reminders you set go out, nothing is tracked' : 'Anything while KYA KARU is closed: nothing runs, nothing is tracked'],
+    say: p.say ? forDownload(p.say) : p.say,
+  };
+}
+
+export const GUIDE_PROFILES: Readonly<Record<string, GuideProfile>> = DOWNLOAD ? { ...PROFILES, bunty: downloaded(PROFILES.bunty!) } : PROFILES;

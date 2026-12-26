@@ -5,11 +5,11 @@
  * - Marking is three taps on one card: pick a class → what happened → "Analysis update ho gaya".
  *   A bunked must-go class gets a warning a few seconds later.
  * - Anything typed ("aaj DBMS nahi gaya"): recorded for the app's Bunty to understand; a 👍.
- * - /mark: today's mark buttons. /stop: disconnect.
+ * - /mark: today's mark buttons. /routine: the day's classes. /stop: disconnect.
  */
-import { randomBytes } from 'node:crypto';
 import {
   DEFAULT_BOT_PREFS,
+  addDaysIso,
   bunkWarning,
   decodeButton,
   dueBotMessages,
@@ -21,16 +21,17 @@ import {
   notedLine,
   planAtLabel,
   planAtQuestion,
+  routineMessage,
   type BotCall,
   type BotFeed,
   type BotMark,
   type BotPrefs,
   type InboxItem,
 } from '@kyakaru/core/bot';
-import type { Link, Store } from './store';
+import { randomId, type Link, type Store } from './store';
 import type { Telegram, TgUpdate } from './telegram';
 
-const newId = () => randomBytes(6).toString('base64url');
+const newId = () => randomId(6);
 
 export class Bunty {
   constructor(
@@ -39,6 +40,10 @@ export class Bunty {
     readonly now: () => Date = () => new Date(),
     /** How long Bunty "thinks" before warning about a bunked important class. */
     readonly warnDelayMs = 4000,
+    /** Told about work that goes on after the answer, so a server doesn't stop before it's done. */
+    readonly keepAlive: (work: Promise<unknown>) => void = () => {},
+    /** Most reminders in one tick; the rest go in the next one. */
+    readonly perTick = Infinity,
   ) {}
 
   // ------------------------------------------------------------ from Telegram
@@ -82,6 +87,12 @@ export class Bunty {
       this.store.save();
       return;
     }
+    if (/^\/routine\b/.test(text) || (text.length <= 60 && /\b(routine|time ?table)\b|रूटीन|टाइम ?टेबल/i.test(text))) {
+      const today = localNow(this.now(), link.prefs.tz).date;
+      const date = /\b(kal|tomorrow)\b|कल/i.test(text) ? addDaysIso(today, 1) : today;
+      await this.tg.sendMessage(chatId, link.feed ? routineMessage(link.feed, date, today) : 'KYA KARU ek baar khol de, phir routine bata dunga.');
+      return;
+    }
     if (text.startsWith('/')) return;
     // Typed marks: noted for the app's Bunty, who understands them with his phrases.
     link.inbox.push({ id: newId(), at: this.now().toISOString(), kind: 'text', text: text.slice(0, 300) });
@@ -111,6 +122,7 @@ export class Bunty {
         '☀️ Roz ka plan: kaunsi class jaani hai, kaunsi skip kar sakta hai.',
         p.eveningOn ? `📝 Shaam ${p.evening} baje: classes mark karne ke buttons.` : '',
         p.tripOn ? `🎫 Trip se ${p.tripDays} din pehle: ticket book kar.` : '',
+        '🗓️ /routine: aaj ki classes, jab chahe.',
         '',
         'Main chat nahi karta, bas yaad dilata hoon aur jo tu mark kare woh note karta hoon.',
       ]
@@ -216,33 +228,56 @@ export class Bunty {
     if (warn) {
       const html = warn;
       const send = () => this.tg.sendMessage(chatId, html).catch(() => {});
-      if (this.warnDelayMs > 0) setTimeout(send, this.warnDelayMs);
+      if (this.warnDelayMs > 0) this.keepAlive(new Promise((r) => setTimeout(r, this.warnDelayMs)).then(send));
       else await send();
     }
   }
 
   // ------------------------------------------------------------ the clock
 
-  /** Sends whatever is due. Called every half minute. */
+  /** Links whose reminders failed, so the log says it once instead of every half minute. */
+  private readonly broken = new Set<string>();
+
+  /**
+   * Sends whatever is due. Called every half minute. Each student is on their own: if one link's
+   * data can't be worked out, it is skipped and everyone else still gets their reminders.
+   */
   async tick(): Promise<number> {
     let n = 0;
+    let left = this.perTick;
     for (const link of this.store.linked()) {
-      if (!link.feed) continue;
-      const now = localNow(this.now(), link.prefs.tz);
-      const due = dueBotMessages(link.feed, link.prefs, now, new Set(link.sent));
-      for (const m of due) {
-        link.sent.push(m.key); // first, so a failure never repeats the message every 30 s
-        try {
-          const id = await this.tg.sendMessage(link.chatId!, m.html, m.buttons);
-          if (m.markDate) link.marks[String(id)] = { date: m.markDate, chosen: {} };
-          n++;
-        } catch (e) {
-          console.error('[bunty] send failed', (e as Error).message);
-        }
+      if (left <= 0) break;
+      try {
+        const tried = await this.remind(link, left);
+        left -= tried.sent + tried.failed;
+        n += tried.sent;
+        this.broken.delete(link.token);
+      } catch (e) {
+        if (!this.broken.has(link.token)) console.error('[bunty] skipped one link', (e as Error).message);
+        this.broken.add(link.token);
       }
-      this.store.tidy(now.date);
     }
+    this.store.tidy(localNow(this.now(), DEFAULT_BOT_PREFS.tz).date);
     if (n) this.store.save();
+    return n;
+  }
+
+  /** One student's due messages. */
+  private async remind(link: Link, max: number): Promise<{ sent: number; failed: number }> {
+    const n = { sent: 0, failed: 0 };
+    if (!link.feed) return n;
+    const due = dueBotMessages(link.feed, link.prefs, localNow(this.now(), link.prefs.tz), new Set(link.sent));
+    for (const m of due.slice(0, max)) {
+      link.sent.push(m.key); // first, so a failure never repeats the message every 30 s
+      try {
+        const id = await this.tg.sendMessage(link.chatId!, m.html, m.buttons);
+        if (m.markDate) link.marks[String(id)] = { date: m.markDate, chosen: {} };
+        n.sent++;
+      } catch (e) {
+        n.failed++;
+        console.error('[bunty] send failed', (e as Error).message);
+      }
+    }
     return n;
   }
 
@@ -281,7 +316,7 @@ export class Bunty {
   unlink(token: unknown): boolean {
     const link = this.store.byToken(token);
     if (!link) return false;
-    if (link.chatId !== undefined) void this.tg.sendMessage(link.chatId, 'Bunty band kar diya KYA KARU se. 👋 Dobara chahiye toh app se connect kar.').catch(() => {});
+    if (link.chatId !== undefined) this.keepAlive(this.tg.sendMessage(link.chatId, 'Bunty band kar diya KYA KARU se. 👋 Dobara chahiye toh app se connect kar.').catch(() => {}));
     this.store.remove(link.token);
     return true;
   }
@@ -317,7 +352,22 @@ export class Bunty {
 // ---------------------------------------------------------------- input checks
 
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '');
-const isDate = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+/** A day that exists: "2026-99-99" has the right shape but breaks every date sum after it. */
+const isDate = (v: unknown): v is string => {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const d = new Date(`${v}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+};
+/** A time zone this computer knows ("Asia/Kolkata"); a made-up one would throw at every reminder. */
+const isZone = (v: unknown): v is string => {
+  if (typeof v !== 'string' || !/^[A-Za-z_]+\/[A-Za-z_]+$/.test(v)) return false;
+  try {
+    new Intl.DateTimeFormat('en-GB', { timeZone: v });
+    return true;
+  } catch {
+    return false;
+  }
+};
 const isTime = (v: unknown): v is string => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 const CALLS: readonly BotCall[] = ['must', 'go', 'choice', 'skip'];
 const MARKS: readonly BotMark[] = ['attended', 'missed', 'cancelled', 'excused'];
@@ -339,7 +389,7 @@ export function cleanFeed(v: unknown): BotFeed | null {
   const trips = f.trips.slice(0, 10).flatMap((t: Record<string, unknown>) =>
     isDate(t?.from) && isDate(t.to) ? [{ id: str(t.id, 40) || 'trip', name: str(t.name, 60) || 'Trip', from: t.from, to: t.to }] : [],
   );
-  return { v: 1, lang: f.lang === 'english' ? 'english' : 'hinglish', days, trips, ...(f.summary ? { summary: str(f.summary, 120) } : {}), ...(isDate(f.until) ? { until: f.until } : {}) };
+  return { v: 1, lang: f.lang === 'english' ? 'english' : 'hinglish', days, trips, ...(f.summary ? { summary: str(f.summary, 120) } : {}), ...(isDate(f.until) ? { until: f.until } : {}), ...(f.quiet === true ? { quiet: true } : {}) };
 }
 
 export function cleanPrefs(v: unknown): BotPrefs | null {
@@ -356,7 +406,7 @@ export function cleanPrefs(v: unknown): BotPrefs | null {
     planAt: p.planAt === 'night' || p.planAt === 'before' ? p.planAt : 'morning',
     night: isTime(p.night) ? p.night : DEFAULT_BOT_PREFS.night!,
     beforeMins: [30, 45, 60, 90, 120].includes(Number(p.beforeMins)) ? Number(p.beforeMins) : DEFAULT_BOT_PREFS.beforeMins!,
-    tz: typeof p.tz === 'string' && /^[A-Za-z_]+\/[A-Za-z_]+$/.test(p.tz) ? p.tz : DEFAULT_BOT_PREFS.tz,
+    tz: isZone(p.tz) ? p.tz : DEFAULT_BOT_PREFS.tz,
   };
 }
 

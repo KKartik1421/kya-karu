@@ -10,13 +10,14 @@ Turns a photo, screenshot or file of a class timetable into subjects and weekly 
 
 ## 2. Inputs
 
-One image (JPEG, shrunk on the phone to ≤1600 px). No other student data is sent.
+One image. The phone reads its own copy (≤2200 px), which goes nowhere. Only for an AI reader is a JPEG (≤1600 px) sent, and no other student data.
 
 ## 3. Readers, in order (no tools; one call per reader)
 
 | # | Reader | When | Who pays |
 |---|---|---|---|
 | 0 | **On the phone, no AI**: Excel, Word, CSV, text PDF (`lib/photo/files.ts` → `lib/photo/grid.ts`) | Any file with text in it | Nobody |
+| 0b | **On the phone, no AI service**: photos and scanned PDFs, Tesseract + our table finder (`ocr.ts`, `table-image.ts`; [ADR 0063](../decisions/0063-photos-read-on-the-phone.md)) | Every photo first, unless "use my key first" is on. Under 65/100 sure, or no table: next reader | Nobody |
 | 1 | KYA KARU's Claude (`claude-opus-5-5`, structured output) | `PHOTO_READERS` includes `claude` and the server has Anthropic credentials | KYA KARU |
 | 2 | KYA KARU's Gemini (`gemini-helium` via Google's OpenAI-compatible endpoint) | `GEMINI_API_KEY` set | Free plan (Google may use the photo) |
 | 3 | The student's own key: Gemini, OpenAI (`gpt-6-luna`), Claude, DeepSeek (`deepseek-flash`) | Student added a key (or ticked "use my key first") | The student |
